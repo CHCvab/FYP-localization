@@ -1,0 +1,100 @@
+<?php
+/* CRUD API for lecturer classroom hardware signatures (GPS + Wi-Fi BSSID + BLE iBeacon). */
+require_once "connection.php";
+require_once "includes/rf_helpers.php";
+
+header("Content-Type: application/json");
+
+$method = $_SERVER['REQUEST_METHOD'];
+$action = $_GET['action'] ?? '';
+
+function jsonResp($data, $code = 200) {
+    http_response_code($code);
+    echo json_encode($data);
+    exit;
+}
+
+/* ---- list / read one ---- */
+if ($method === 'GET' && in_array($action, ['list', ''], true)) {
+    $classroom_id = $_GET['classroom_id'] ?? null;
+    if ($classroom_id !== null) {
+        $res = db_select("SELECT * FROM classroom_hardware_signatures WHERE id = ?", [(int)$classroom_id], "i");
+        jsonResp($res ? ($res->fetch_assoc() ?: null) : null);
+    }
+    $res = db_select("SELECT * FROM classroom_hardware_signatures ORDER BY created_at DESC");
+    jsonResp($res ? $res->fetch_all(MYSQLI_ASSOC) : []);
+}
+
+/* ---- create ---- */
+if ($method === 'POST' && $action === 'create') {
+    $p = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    csrf_check($p['csrf_token'] ?? $_POST['csrf_token'] ?? '') or jsonResp(['error' => 'Invalid CSRF token'], 403);
+    foreach (['classroom_code', 'classroom_name'] as $f) {
+        if (empty($p[$f] ?? '')) {
+            jsonResp(['error' => "$f required"], 400);
+        }
+    }
+    $vals = [
+        $p['classroom_code'], $p['classroom_name'],
+        (float)($p['latitude'] ?? 0), (float)($p['longitude'] ?? 0),
+        (int)($p['geofence_radius'] ?? 100),
+        normalizeBssid($p['wifi_bssid'] ?? null),
+        normalizeUuid($p['ble_uuid'] ?? null),
+        $p['ble_major'] ?? null, $p['ble_minor'] ?? null,
+        $p['tx_power'] ?? null, (int)($p['rssi_threshold'] ?? -70),
+    ];
+    $res = db_exec(
+        "INSERT INTO classroom_hardware_signatures
+         (classroom_code,classroom_name,latitude,longitude,geofence_radius,wifi_bssid,ble_uuid,ble_major,ble_minor,tx_power,rssi_threshold)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        $vals, "ssddissssii"
+    );
+    jsonResp(['ok' => $res['ok'], 'id' => $res['insert_id']]);
+}
+
+/* ---- update ---- */
+if ($method === 'PUT' && $action === 'update') {
+    $p = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    csrf_check($p['csrf_token'] ?? $_POST['csrf_token'] ?? '') or jsonResp(['error' => 'Invalid CSRF token'], 403);
+    $id = (int)($p['id'] ?? 0);
+    $allowed = ['classroom_name','latitude','longitude','geofence_radius','wifi_bssid','ble_uuid','ble_major','ble_minor','tx_power','rssi_threshold'];
+    $typeMap = [
+        'classroom_name' => 's',
+        'latitude' => 'd',
+        'longitude' => 'd',
+        'geofence_radius' => 'i',
+        'wifi_bssid' => 's',
+        'ble_uuid' => 's',
+        'ble_major' => 's',
+        'ble_minor' => 's',
+        'tx_power' => 'i',
+        'rssi_threshold' => 'i',
+    ];
+    $sets = []; $vals = []; $types = '';
+    foreach ($allowed as $f) {
+        if (array_key_exists($f, $p)) {
+            $sets[] = "$f = ?";
+            $vals[] = $f === 'wifi_bssid' ? normalizeBssid($p[$f]) : ($f === 'ble_uuid' ? normalizeUuid($p[$f]) : $p[$f]);
+            $types .= $typeMap[$f];
+        }
+    }
+    if (!$id || empty($sets)) {
+        jsonResp(['error' => 'id and at least one field required'], 400);
+    }
+    $vals[] = $id;
+    $types .= 'i';
+    $res = db_exec("UPDATE classroom_hardware_signatures SET " . implode(',', $sets) . " WHERE id = ?", $vals, $types);
+    jsonResp(['ok' => $res['ok']]);
+}
+
+/* ---- delete ---- */
+if ($method === 'DELETE' && $action === 'delete') {
+    $p = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    csrf_check($p['csrf_token'] ?? $_POST['csrf_token'] ?? '') or jsonResp(['error' => 'Invalid CSRF token'], 403);
+    $id = (int)($p['id'] ?? 0);
+    $res = db_exec("DELETE FROM classroom_hardware_signatures WHERE id = ?", [$id], "i");
+    jsonResp(['ok' => $res['ok']]);
+}
+
+jsonResp(['error' => 'Not found'], 404);
+?>
