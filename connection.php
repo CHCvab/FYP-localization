@@ -143,6 +143,15 @@ function clear_failed_login($username, $ip) {
     $fp = _failedLoginsLock();
     $data = json_decode(file_get_contents($file), true) ?: [];
     unset($data[strtolower((string)$username) . '|' . (string)$ip]);
+
+    /* Prune entries older than 15 min to keep the file bounded */
+    $cutoff = time() - 900;
+    foreach ($data as $k => $v) {
+        if ((int)($v['last_fail'] ?? 0) < $cutoff) {
+            unset($data[$k]);
+        }
+    }
+
     file_put_contents($file, json_encode($data), LOCK_EX);
     _failedLoginsUnlock($fp);
 }

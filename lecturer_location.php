@@ -3,7 +3,7 @@ include "connection.php";
 $subject_id = $_GET['subject_id'] ?? 'TIA6213';
 
 $existing = null;
-$res = db_select("SELECT latitude, longitude, radius FROM classroom_location WHERE subject_id=? LIMIT 1", [$subject_id], "s");
+$res = db_select("SELECT latitude, longitude, geofence_radius AS radius FROM classroom_hardware_signatures WHERE classroom_code=? LIMIT 1", [$subject_id], "s");
 if($res && $res->num_rows > 0){
     $existing = $res->fetch_assoc();
 }
