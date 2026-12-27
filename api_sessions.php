@@ -59,8 +59,29 @@ if ($method === 'POST' && in_array($action, ['open', 'close'], true)) {
             jsonResp(['error' => 'Failed to open session: ' . $e->getMessage()], 500);
         }
     } else {
-        $res = db_exec("UPDATE attendance_sessions SET session_status='CLOSED' WHERE subject_id = ? AND session_status='OPEN'", [$subject_id], "s");
-        jsonResp(['ok' => $res['ok'], 'status' => 'CLOSED']);
+        $conn->begin_transaction();
+        try {
+            $lockStmt = $conn->prepare("SELECT id FROM attendance_sessions WHERE subject_id = ? AND session_status = 'OPEN' FOR UPDATE");
+            if ($lockStmt === false) {
+                throw new Exception("prepare failed: " . $conn->error);
+            }
+            $lockStmt->bind_param("s", $subject_id);
+            $lockStmt->execute();
+            $lockStmt->fetch();
+            $res = db_exec("UPDATE attendance_sessions SET session_status='CLOSED' WHERE subject_id = ? AND session_status='OPEN'", [$subject_id], "s");
+            if (!$res['ok']) {
+                throw new Exception("update failed: " . $conn->error);
+            }
+            $conn->commit();
+            $lockStmt->close();
+            jsonResp(['ok' => $res['ok'], 'status' => 'CLOSED']);
+        } catch (Throwable $e) {
+            if ($lockStmt) {
+                $lockStmt->close();
+            }
+            $conn->rollback();
+            jsonResp(['error' => 'Failed to close session: ' . $e->getMessage()], 500);
+        }
     }
 }
 

@@ -27,7 +27,10 @@ function db_select($sql, $params = [], $types = "") {
     if ($params) {
         $stmt->bind_param($types, ...$params);
     }
-    $stmt->execute();
+    if (!$stmt->execute()) {
+        $stmt->close();
+        return false;
+    }
     $res = $stmt->get_result();
     $stmt->close();
     return $res;
@@ -82,8 +85,29 @@ function failedLoginsPath() {
     return __DIR__ . '/failed_logins.json';
 }
 
+function _failedLoginsLock() {
+    $lockFile = failedLoginsPath() . '.lock';
+    $fp = fopen($lockFile, 'c+');
+    if ($fp === false) {
+        return false;
+    }
+    if (!flock($fp, LOCK_EX)) {
+        fclose($fp);
+        return false;
+    }
+    return $fp;
+}
+
+function _failedLoginsUnlock($fp) {
+    if ($fp !== false) {
+        flock($fp, LOCK_UN);
+        fclose($fp);
+    }
+}
+
 function record_failed_login($username, $ip) {
     $file = failedLoginsPath();
+    $fp = _failedLoginsLock();
     $data = [];
     if (file_exists($file)) {
         $data = json_decode(file_get_contents($file), true) ?: [];
@@ -99,6 +123,7 @@ function record_failed_login($username, $ip) {
     $data[$key]['count'] = (int)($data[$key]['count'] ?? 0) + 1;
     $data[$key]['last_fail'] = $now;
     file_put_contents($file, json_encode($data), LOCK_EX);
+    _failedLoginsUnlock($fp);
 }
 
 function clear_failed_login($username, $ip) {
@@ -106,25 +131,33 @@ function clear_failed_login($username, $ip) {
     if (!file_exists($file)) {
         return;
     }
+    $fp = _failedLoginsLock();
     $data = json_decode(file_get_contents($file), true) ?: [];
     unset($data[strtolower((string)$username) . '|' . (string)$ip]);
     file_put_contents($file, json_encode($data), LOCK_EX);
+    _failedLoginsUnlock($fp);
 }
 
 function is_login_rate_limited($username, $ip) {
     $file = failedLoginsPath();
+    $fp = _failedLoginsLock();
     if (!file_exists($file)) {
+        _failedLoginsUnlock($fp);
         return false;
     }
     $data = json_decode(file_get_contents($file), true) ?: [];
     $key = strtolower((string)$username) . '|' . (string)$ip;
     if (!isset($data[$key])) {
+        _failedLoginsUnlock($fp);
         return false;
     }
     $now = time();
     if ($now - (int)($data[$key]['first_fail'] ?? $now) > 900) {
+        _failedLoginsUnlock($fp);
         return false;
     }
-    return ((int)($data[$key]['count'] ?? 0) >= 5);
+    $limited = ((int)($data[$key]['count'] ?? 0) >= 5);
+    _failedLoginsUnlock($fp);
+    return $limited;
 }
 ?>

@@ -77,11 +77,6 @@ if (!$session || $session->num_rows === 0) {
 $cls = $session->fetch_assoc();
 $session_id = (int)$cls['session_id'];
 
-$dup = db_select("SELECT 1 FROM attendance WHERE student_id = ? AND subject_id = ? AND attend_date = CURDATE() AND session_id = ? LIMIT 1", [$student_id, $subject_id, $session_id], "ssi");
-if ($dup && $dup->num_rows > 0) {
-    exit("Attendance already taken for this session.");
-}
-
 /* =========================
    GPS GEOFENCE
    ========================= */
@@ -147,6 +142,14 @@ if (!$gps_in_radius) {
     $spoof_status = 'ROOM_BOUNDARY_EXCEEDED';
 }
 
+/* Reject spoofed attempts before any DB write */
+if ($spoof_status !== 'CLEAN') {
+    if (file_exists($final_filename ?? '')) {
+        unlink($final_filename);
+    }
+    exit("Attendance rejected: possible spoofing detected ($spoof_status).");
+}
+
 /* =========================
    SAVE CAPTURED IMAGE (before DB transaction so a failed write prevents attendance)
    ========================= */
@@ -157,7 +160,7 @@ $safe_id = preg_replace('/[^a-zA-Z0-9_-]/', '_', $student_id);
 $image_b64 = str_replace("data:image/jpeg;base64,", "", $_POST['image']);
 $image_b64 = str_replace(" ", "+", $image_b64);
 $raw = base64_decode($image_b64);
-$filename = $safe_id . "_" . date("Ymd_His") . ".jpg";
+$filename = $safe_id . "_" . date("Ymd_His") . "_" . uniqid() . ".jpg";
 $final_filename = "uploads_physical/" . $filename;
 if (file_put_contents($final_filename, $raw) === false) {
     exit("Image save failed.");
@@ -168,6 +171,25 @@ if (file_put_contents($final_filename, $raw) === false) {
    ========================= */
 $conn->begin_transaction();
 try {
+    /* Prevent duplicate attendance for the same session under concurrency.
+       Use raw prepare so FOR UPDATE lock persists until commit. */
+    $dupLock = $conn->prepare("SELECT 1 FROM attendance WHERE student_id = ? AND subject_id = ? AND session_id = ? LIMIT 1 FOR UPDATE");
+    if ($dupLock === false) {
+        throw new Exception("prepare failed: " . $conn->error);
+    }
+    $dupLock->bind_param("ssi", $student_id, $subject_id, $session_id);
+    $dupLock->execute();
+    $dupRes = $dupLock->get_result();
+    if ($dupRes && $dupRes->num_rows > 0) {
+        $dupLock->close();
+        $conn->rollback();
+        if (file_exists($final_filename)) {
+            unlink($final_filename);
+        }
+        exit("Attendance already taken for this session.");
+    }
+    $dupLock->close();
+
     $current_time = date("H:i:s");
     $stmt = $conn->prepare(
         "INSERT INTO attendance

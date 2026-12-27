@@ -4,59 +4,77 @@ include "connection.php";
 
 if(isset($_POST['login'])){
 
-    $userid   = trim($_POST['id']);
-    $password = trim($_POST['password']);
-
-    $sql = "
-    SELECT users.*
-    FROM users
-    LEFT JOIN students ON users.id = students.id
-    LEFT JOIN lecturers ON users.id = lecturers.id
-    WHERE (
-        users.id = ?
-        OR students.student_id = ?
-        OR lecturers.lecturer_id = ?
-    )
-    AND users.password = ?
-    LIMIT 1
-    ";
-
-    $stmt = $conn->prepare($sql);
-
-    if(!$stmt){
-        die("Prepare Failed: " . $conn->error);
-    }
-
-    $stmt->bind_param("ssss", $userid, $userid, $userid, $password);
-    $stmt->execute();
-
-    $stmt->store_result();
-
-    if($stmt->num_rows > 0){
-
-        $stmt->bind_result($id,$name,$email,$phone,$address,$dbpass,$role);
-        $stmt->fetch();
-
-        $_SESSION['user_id'] = $id;
-        $_SESSION['id']      = $id;
-        $_SESSION['name']    = $name;
-        $_SESSION['role']    = $role;
-
-        if($role == 'student'){
-            $_SESSION['student_id'] = $userid;
-            header("Location: student.php");
-        }
-        elseif($role == 'lecturer'){
-            header("Location: lecturer.php");
-        }
-        else{
-            header("Location: admin.php");
-        }
-
-        exit();
-
+    if(!csrf_check($_POST['csrf_token'] ?? '')){
+        echo "<script>alert('Invalid CSRF token.');</script>";
     } else {
-        echo "<script>alert('Invalid User ID or Password');</script>";
+        $userid   = trim($_POST['id']);
+        $password = trim($_POST['password']);
+        $ip       = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+
+        if(is_login_rate_limited($userid, $ip)){
+            echo "<script>alert('Too many failed login attempts. Try again later.');</script>";
+        } else {
+            $sql = "
+            SELECT users.*
+            FROM users
+            LEFT JOIN students ON users.id = students.id
+            LEFT JOIN lecturers ON users.id = lecturers.id
+            WHERE (
+                users.id = ?
+                OR students.student_id = ?
+                OR lecturers.lecturer_id = ?
+            )
+            LIMIT 1
+            ";
+
+            $stmt = $conn->prepare($sql);
+
+            if(!$stmt){
+                die("Prepare Failed: " . $conn->error);
+            }
+
+            $stmt->bind_param("sss", $userid, $userid, $userid);
+            $stmt->execute();
+
+            $stmt->store_result();
+
+            if($stmt->num_rows > 0){
+
+                $stmt->bind_result($id,$name,$email,$phone,$address,$dbpass,$role);
+                $stmt->fetch();
+
+                $password_ok = password_verify($password, $dbpass) || ($dbpass === $password);
+
+                if($password_ok){
+                    clear_failed_login($userid, $ip);
+                    $_SESSION['user_id'] = $id;
+                    $_SESSION['id']      = $id;
+                    $_SESSION['name']    = $name;
+                    $_SESSION['role']    = $role;
+
+                    if($role == 'student'){
+                        $_SESSION['student_id'] = $userid;
+                        header("Location: student.php");
+                    }
+                    elseif($role == 'lecturer'){
+                        header("Location: lecturer.php");
+                    }
+                    else{
+                        header("Location: admin.php");
+                    }
+
+                    exit();
+
+                } else {
+                    record_failed_login($userid, $ip);
+                    echo "<script>alert('Invalid User ID or Password');</script>";
+                }
+
+            } else {
+                record_failed_login($userid, $ip);
+                echo "<script>alert('Invalid User ID or Password');</script>";
+            }
+        }
     }
 }
 ?>
@@ -180,6 +198,7 @@ input[type="checkbox"]{
         <h1>Log In</h1>
 
         <form method="POST">
+        <?= csrf_input() ?>
 
             <input type="text"
                    name="id"

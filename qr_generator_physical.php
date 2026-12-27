@@ -6,7 +6,7 @@ $date       = $_GET['date'] ?? '';
 $time       = $_GET['time'] ?? '';
 $token      = $_GET['token'] ?? '';
 
-$base_url = "https://spyglass-womankind-prelaunch.ngrok-free.dev";
+$base_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https://' : 'http://') . $_SERVER['HTTP_HOST'];
 
 $link = $base_url . "/attendance_fyp/scan_qr_physical.php?subject_id="
       . urlencode($subject_id)

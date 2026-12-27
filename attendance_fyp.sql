@@ -176,7 +176,8 @@ ALTER TABLE `attendance`
   ADD PRIMARY KEY (`id`),
   ADD KEY `student_id` (`student_id`),
   ADD KEY `subject_id` (`subject_id`),
-  ADD KEY `session_id` (`session_id`);
+  ADD KEY `session_id` (`session_id`),
+  ADD UNIQUE KEY `unique_student_session` (`student_id`,`subject_id`,`session_id`);
 
 --
 -- Indexes for table `classroom_hardware_signatures`

@@ -7,7 +7,6 @@
       "name": "attendance_flutter",
       "version": "1.0.0+1",
       "dependencies": [
-        "convert",
         "flutter",
         "flutter_blue_plus",
         "geolocator",
@@ -45,13 +44,6 @@
         "stream_channel",
         "test_api",
         "vector_math"
-      ]
-    },
-    {
-      "name": "convert",
-      "version": "3.1.2",
-      "dependencies": [
-        "typed_data"
       ]
     },
     {
@@ -238,13 +230,6 @@
         "stream_channel",
         "string_scanner",
         "term_glyph"
-      ]
-    },
-    {
-      "name": "typed_data",
-      "version": "1.4.0",
-      "dependencies": [
-        "collection"
       ]
     },
     {
@@ -779,6 +764,13 @@
       "dependencies": [
         "crypto",
         "fixnum"
+      ]
+    },
+    {
+      "name": "typed_data",
+      "version": "1.4.0",
+      "dependencies": [
+        "collection"
       ]
     },
     {
