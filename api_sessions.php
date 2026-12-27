@@ -1,6 +1,7 @@
 <?php
 /* API to open / close attendance sessions tied to a subject + classroom. */
 require_once "connection.php";
+require_once "includes/session_helpers.php";
 
 header("Content-Type: application/json");
 
@@ -27,63 +28,18 @@ if ($method === 'POST' && in_array($action, ['open', 'close'], true)) {
     }
 
     if ($action === 'open') {
-        $conn->begin_transaction();
-        try {
-            // Lock existing open rows for this subject to prevent concurrent opens.
-            // Use raw prepare+execute (not db_select) so the lock persists until commit.
-            $lockStmt = $conn->prepare("SELECT id FROM attendance_sessions WHERE subject_id = ? AND session_status = 'OPEN' FOR UPDATE");
-            if ($lockStmt === false) {
-                throw new Exception("prepare failed: " . $conn->error);
-            }
-            $lockStmt->bind_param("s", $subject_id);
-            $lockStmt->execute();
-            $lockStmt->fetch();
-            // only one open session per subject at a time
-            $res = db_exec("UPDATE attendance_sessions SET session_status='CLOSED' WHERE subject_id = ? AND session_status='OPEN'", [$subject_id], "s");
-            if (!$res['ok']) {
-                throw new Exception("update failed: " . $conn->error);
-            }
-            $res = db_exec(
-                "INSERT INTO attendance_sessions (classroom_id, subject_id, session_status, started_at, lecturer_id)
-                 VALUES (?, ?, 'OPEN', NOW(), ?)",
-                [$classroom_id, $subject_id, $lecturer_id], "sss"
-            );
-            if (!$res['ok']) {
-                throw new Exception("insert failed: " . $conn->error);
-            }
-            $conn->commit();
-            $lockStmt->close();
-            jsonResp(['ok' => true, 'id' => $res['insert_id'], 'status' => 'OPEN']);
-        } catch (Throwable $e) {
-            if ($lockStmt) {
-                $lockStmt->close();
-            }
-            $conn->rollback();
-            jsonResp(['error' => 'Failed to open session: ' . $e->getMessage()], 500);
+        $result = open_session($conn, $classroom_id, $subject_id, $lecturer_id);
+        if ($result['ok']) {
+            jsonResp(['ok' => true, 'id' => $result['id'], 'status' => 'OPEN']);
+        } else {
+            jsonResp(['error' => 'Failed to open session: ' . $result['error']], 500);
         }
     } else {
-        $conn->begin_transaction();
-        try {
-            $lockStmt = $conn->prepare("SELECT id FROM attendance_sessions WHERE subject_id = ? AND session_status = 'OPEN' FOR UPDATE");
-            if ($lockStmt === false) {
-                throw new Exception("prepare failed: " . $conn->error);
-            }
-            $lockStmt->bind_param("s", $subject_id);
-            $lockStmt->execute();
-            $lockStmt->fetch();
-            $res = db_exec("UPDATE attendance_sessions SET session_status='CLOSED' WHERE subject_id = ? AND session_status='OPEN'", [$subject_id], "s");
-            if (!$res['ok']) {
-                throw new Exception("update failed: " . $conn->error);
-            }
-            $conn->commit();
-            $lockStmt->close();
-            jsonResp(['ok' => $res['ok'], 'status' => 'CLOSED']);
-        } catch (Throwable $e) {
-            if ($lockStmt) {
-                $lockStmt->close();
-            }
-            $conn->rollback();
-            jsonResp(['error' => 'Failed to close session: ' . $e->getMessage()], 500);
+        $result = close_session($conn, $subject_id);
+        if ($result['ok']) {
+            jsonResp(['ok' => true, 'status' => 'CLOSED']);
+        } else {
+            jsonResp(['error' => 'Failed to close session: ' . $result['error']], 500);
         }
     }
 }

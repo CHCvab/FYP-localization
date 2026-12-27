@@ -45,14 +45,21 @@ try {
     }
 
     /* hardware signature profile (classroom_code = subject_id) */
-    $res = db_exec("DELETE FROM classroom_hardware_signatures WHERE classroom_code = ?", [$subject_id], "s");
-    if (!$res['ok']) {
-        throw new Exception("delete failed: " . $conn->error);
-    }
     $res = db_exec(
         "INSERT INTO classroom_hardware_signatures
          (classroom_code, classroom_name, latitude, longitude, geofence_radius, wifi_bssid, ble_uuid, ble_major, ble_minor, tx_power, rssi_threshold)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+         classroom_name = VALUES(classroom_name),
+         latitude = VALUES(latitude),
+         longitude = VALUES(longitude),
+         geofence_radius = VALUES(geofence_radius),
+         wifi_bssid = VALUES(wifi_bssid),
+         ble_uuid = VALUES(ble_uuid),
+         ble_major = VALUES(ble_major),
+         ble_minor = VALUES(ble_minor),
+         tx_power = VALUES(tx_power),
+         rssi_threshold = VALUES(rssi_threshold)",
         [$subject_id, $subject_id, (float)$lat, (float)$lng, $radius, $wifi_bssid, $ble_uuid, $ble_major, $ble_minor, $tx_power, $rssi_threshold],
         "ssddissssii"
     );

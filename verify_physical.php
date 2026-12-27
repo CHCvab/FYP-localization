@@ -144,9 +144,6 @@ if (!$gps_in_radius) {
 
 /* Reject spoofed attempts before any DB write */
 if ($spoof_status !== 'CLEAN') {
-    if (file_exists($final_filename ?? '')) {
-        unlink($final_filename);
-    }
     exit("Attendance rejected: possible spoofing detected ($spoof_status).");
 }
 

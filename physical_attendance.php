@@ -1,6 +1,7 @@
 <?php
 session_start();
 include "connection.php";
+require_once "includes/session_helpers.php";
 
 if(!isset($_SESSION['name']) || $_SESSION['role'] != 'lecturer'){
     header("Location: login.php");
@@ -76,34 +77,11 @@ if(isset($_POST['open_session']) || isset($_POST['close_session'])){
         $subject_id   = $_POST['s_subject_id'] ?? '';
         $classroom_id = (int)($_POST['s_classroom_id'] ?? 0);
         if($subject_id !== '' && $classroom_id > 0){
-            $conn->begin_transaction();
-            try {
-                // Lock existing open rows for this subject to prevent concurrent opens.
-                // Use raw prepare+execute (not db_select) so the lock persists until commit.
-                $lockStmt = $conn->prepare("SELECT id FROM attendance_sessions WHERE subject_id = ? AND session_status = 'OPEN' FOR UPDATE");
-                if ($lockStmt === false) {
-                    throw new Exception("prepare failed: " . $conn->error);
-                }
-                $lockStmt->bind_param("s", $subject_id);
-                $lockStmt->execute();
-                $lockStmt->fetch();
-                $res = db_exec("UPDATE attendance_sessions SET session_status='CLOSED' WHERE subject_id=? AND session_status='OPEN'", [$subject_id], "s");
-                if (!$res['ok']) {
-                    throw new Exception("update failed: " . $conn->error);
-                }
-                $r = db_exec("INSERT INTO attendance_sessions (classroom_id, subject_id, session_status, started_at, lecturer_id) VALUES (?,?,'OPEN',NOW(),?)", [$classroom_id, $subject_id, $lecturer], "iis");
-                if (!$r['ok']) {
-                    throw new Exception("insert failed: " . $conn->error);
-                }
-                $conn->commit();
-                $lockStmt->close();
+            $result = open_session($conn, $classroom_id, $subject_id, $lecturer);
+            if ($result['ok']) {
                 $sessionMsg = "Session OPENED for subject $subject_id.";
-            } catch (Throwable $e) {
-                if ($lockStmt) {
-                    $lockStmt->close();
-                }
-                $conn->rollback();
-                $sessionMsg = "Failed to open session: " . $e->getMessage();
+            } else {
+                $sessionMsg = "Failed to open session: " . $result['error'];
             }
         } else {
             $sessionMsg = "Subject ID and Classroom ID required.";
@@ -116,8 +94,12 @@ if(isset($_POST['open_session']) || isset($_POST['close_session'])){
             if (!$own || $own->num_rows === 0) {
                 $sessionMsg = "You are not the lecturer for this subject.";
             } else {
-                db_exec("UPDATE attendance_sessions SET session_status='CLOSED' WHERE subject_id=? AND session_status='OPEN'", [$subject_id], "s");
-                $sessionMsg = "Session CLOSED for subject $subject_id.";
+                $result = close_session($conn, $subject_id);
+                if ($result['ok']) {
+                    $sessionMsg = "Session CLOSED for subject $subject_id.";
+                } else {
+                    $sessionMsg = "Failed to close session: " . $result['error'];
+                }
             }
         }
     }

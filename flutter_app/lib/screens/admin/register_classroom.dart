@@ -85,8 +85,7 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
           final name = r.device.name;
           if (name.isNotEmpty) {
             setState(() {
-              _bleUuidCtrl.text = r.device.id.id; // placeholder; real iBeacon parsing needs manufacturer data
-              _msg = 'BLE device found: $name (${r.device.id.id})';
+              _msg = 'BLE device found: $name (enter UUID manually)';
             });
             return;
           }

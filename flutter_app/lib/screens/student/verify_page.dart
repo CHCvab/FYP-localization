@@ -32,6 +32,7 @@ class _VerifyPageState extends State<VerifyPage> {
 
   bool _loading = false;
   String _msg = '';
+  bool _isSuccess = false;
   Session? _session;
   Position? _position;
   List<int> _rssiSamples = [];
@@ -78,10 +79,6 @@ class _VerifyPageState extends State<VerifyPage> {
     } catch (e) {
       setState(() => _msg = 'GPS failed: $e');
     }
-  }
-
-  Future<void> _scanWifi() async {
-    setState(() => _msg = 'Wi-Fi BSSID scanning is not available in this build. Enter the BSSID manually.');
   }
 
   Future<void> _scanBleRssi() async {
@@ -160,8 +157,8 @@ class _VerifyPageState extends State<VerifyPage> {
 
       setState(() {
         _loading = false;
-        final isSuccess = res['body'].startsWith('Attendance Success');
-        _msg = isSuccess ? '✅ ${res['body']}' : '❌ ${res['body']}';
+        _isSuccess = res['body'].startsWith('Attendance Success');
+        _msg = _isSuccess ? '✅ ${res['body']}' : '❌ ${res['body']}';
       });
     } catch (e) {
       setState(() {
@@ -193,14 +190,6 @@ class _VerifyPageState extends State<VerifyPage> {
                     onPressed: _captureGps,
                     icon: const Icon(Icons.my_location),
                     label: const Text('GPS'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: _scanWifi,
-                    icon: const Icon(Icons.wifi),
-                    label: const Text('Wi-Fi'),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -256,7 +245,7 @@ class _VerifyPageState extends State<VerifyPage> {
             ),
             const SizedBox(height: 20),
             if (_msg.isNotEmpty)
-              Text(_msg, style: TextStyle(color: _msg.startsWith('✅') ? Colors.green : Colors.red)),
+              Text(_msg, style: TextStyle(color: _isSuccess ? Colors.green : Colors.red)),
             const SizedBox(height: 12),
             ElevatedButton(
               onPressed: _loading ? null : _verify,
