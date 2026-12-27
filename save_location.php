@@ -24,6 +24,10 @@ if (!csrf_check($_POST['csrf_token'] ?? '')) {
     echo "Invalid CSRF token.";
     exit();
 }
+if (!isset($_SESSION['role']) || !in_array($_SESSION['role'], ['lecturer', 'admin'], true)) {
+    echo "Unauthorized: lecturer or admin only.";
+    exit();
+}
 
 $conn->begin_transaction();
 try {

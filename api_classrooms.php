@@ -29,6 +29,9 @@ if ($method === 'GET' && in_array($action, ['list', ''], true)) {
 if ($method === 'POST' && $action === 'create') {
     $p = json_decode(file_get_contents('php://input'), true) ?: $_POST;
     csrf_check($p['csrf_token'] ?? $_POST['csrf_token'] ?? '') or jsonResp(['error' => 'Invalid CSRF token'], 403);
+    if (!isset($_SESSION['role']) || !in_array($_SESSION['role'], ['lecturer', 'admin'], true)) {
+        jsonResp(['error' => 'Unauthorized: lecturer or admin only'], 403);
+    }
     foreach (['classroom_code', 'classroom_name'] as $f) {
         if (empty($p[$f] ?? '')) {
             jsonResp(['error' => "$f required"], 400);
@@ -56,6 +59,9 @@ if ($method === 'POST' && $action === 'create') {
 if ($method === 'PUT' && $action === 'update') {
     $p = json_decode(file_get_contents('php://input'), true) ?: $_POST;
     csrf_check($p['csrf_token'] ?? $_POST['csrf_token'] ?? '') or jsonResp(['error' => 'Invalid CSRF token'], 403);
+    if (!isset($_SESSION['role']) || !in_array($_SESSION['role'], ['lecturer', 'admin'], true)) {
+        jsonResp(['error' => 'Unauthorized: lecturer or admin only'], 403);
+    }
     $id = (int)($p['id'] ?? 0);
     $allowed = ['classroom_name','latitude','longitude','geofence_radius','wifi_bssid','ble_uuid','ble_major','ble_minor','tx_power','rssi_threshold'];
     $typeMap = [
@@ -91,6 +97,9 @@ if ($method === 'PUT' && $action === 'update') {
 if ($method === 'DELETE' && $action === 'delete') {
     $p = json_decode(file_get_contents('php://input'), true) ?: $_POST;
     csrf_check($p['csrf_token'] ?? $_POST['csrf_token'] ?? '') or jsonResp(['error' => 'Invalid CSRF token'], 403);
+    if (!isset($_SESSION['role']) || !in_array($_SESSION['role'], ['lecturer', 'admin'], true)) {
+        jsonResp(['error' => 'Unauthorized: lecturer or admin only'], 403);
+    }
     $id = (int)($p['id'] ?? 0);
     $res = db_exec("DELETE FROM classroom_hardware_signatures WHERE id = ?", [$id], "i");
     jsonResp(['ok' => $res['ok']]);

@@ -12,16 +12,19 @@ $result = null;
 
 /* UPDATE CLASS */
 if(isset($_POST['update_class'])){
+    if(!csrf_check()){
+        $sessionMsg = "Invalid CSRF token.";
+    } else {
+        $id = $_POST['id'];
+        $new_date = $_POST['new_date'];
+        $new_start = $_POST['new_start'];
+        $new_end = $_POST['new_end'];
 
-    $id = $_POST['id'];
-    $new_date = $_POST['new_date'];
-    $new_start = $_POST['new_start'];
-    $new_end = $_POST['new_end'];
-
-    db_exec(
-        "UPDATE timetable SET class_date=?, start_time=?, end_time=? WHERE id=?",
-        [$new_date, $new_start, $new_end, $id], "sssi"
-    );
+        db_exec(
+            "UPDATE timetable SET class_date=?, start_time=?, end_time=? WHERE id=?",
+            [$new_date, $new_start, $new_end, $id], "sssi"
+        );
+    }
 }
 
 /* SEARCH */
@@ -108,8 +111,14 @@ if(isset($_POST['open_session']) || isset($_POST['close_session'])){
     } elseif(isset($_POST['close_session'])){
         $subject_id = $_POST['s_subject_id'] ?? '';
         if($subject_id !== ''){
-            db_exec("UPDATE attendance_sessions SET session_status='CLOSED' WHERE subject_id=? AND session_status='OPEN'", [$subject_id], "s");
-            $sessionMsg = "Session CLOSED for subject $subject_id.";
+            /* Only the lecturer who owns the subject can close its session */
+            $own = db_select("SELECT 1 FROM subjects WHERE subject_id = ? AND lecturer = ? LIMIT 1", [$subject_id, $lecturer], "ss");
+            if (!$own || $own->num_rows === 0) {
+                $sessionMsg = "You are not the lecturer for this subject.";
+            } else {
+                db_exec("UPDATE attendance_sessions SET session_status='CLOSED' WHERE subject_id=? AND session_status='OPEN'", [$subject_id], "s");
+                $sessionMsg = "Session CLOSED for subject $subject_id.";
+            }
         }
     }
 }

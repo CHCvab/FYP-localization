@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:attendance_flutter/screens/student/verify_page.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:flutter/material.dart';
@@ -46,23 +48,11 @@ class _ScanQrScreenState extends State<ScanQrScreen> {
     try {
       final json = raw.trim();
       if (json.startsWith('{')) {
-        final map = _parseSimpleJson(json);
-        return map['subject_id'] ?? '';
+        final map = jsonDecode(json) as Map<String, dynamic>;
+        return map['subject_id']?.toString() ?? '';
       }
     } catch (_) {}
     return raw.trim();
-  }
-
-  Map<String, String> _parseSimpleJson(String json) {
-    final result = <String, String>{};
-    final inner = json.replaceAll(RegExp(r'[{}]'), '');
-    for (final pair in inner.split(',')) {
-      final kv = pair.split(':');
-      if (kv.length == 2) {
-        result[kv[0].trim().replaceAll('"', '')] = kv[1].trim().replaceAll('"', '');
-      }
-    }
-    return result;
   }
 
   @override

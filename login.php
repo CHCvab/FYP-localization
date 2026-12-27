@@ -43,7 +43,7 @@ if(isset($_POST['login'])){
                 $stmt->bind_result($id,$name,$email,$phone,$address,$dbpass,$role);
                 $stmt->fetch();
 
-                $password_ok = password_verify($password, $dbpass) || ($dbpass === $password);
+                $password_ok = password_verify($password, $dbpass);
 
                 if($password_ok){
                     clear_failed_login($userid, $ip);

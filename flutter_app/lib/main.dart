@@ -25,12 +25,18 @@ class AttendanceApp extends StatelessWidget {
   }
 }
 
-class RolePicker extends StatelessWidget {
+class RolePicker extends StatefulWidget {
   const RolePicker({super.key});
 
-  Future<void> _setRole(BuildContext context, String role) async {
+  @override
+  State<RolePicker> createState() => _RolePickerState();
+}
+
+class _RolePickerState extends State<RolePicker> {
+  Future<void> _setRole(String role) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('user_role', role);
+    if (!mounted) return;
     if (role == 'admin') {
       Navigator.pushReplacementNamed(context, '/admin/register');
     } else {
@@ -47,13 +53,13 @@ class RolePicker extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             ElevatedButton.icon(
-              onPressed: () => _setRole(context, 'admin'),
+              onPressed: () => _setRole('admin'),
               icon: const Icon(Icons.admin_panel_settings),
               label: const Text('Admin (register classroom)'),
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(
-              onPressed: () => _setRole(context, 'student'),
+              onPressed: () => _setRole('student'),
               icon: const Icon(Icons.person),
               label: const Text('Student (scan QR & verify)'),
             ),
