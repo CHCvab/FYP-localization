@@ -49,7 +49,18 @@ if ($method === 'POST' && $action === 'create') {
     $res = db_exec(
         "INSERT INTO classroom_hardware_signatures
          (classroom_code,classroom_name,latitude,longitude,geofence_radius,wifi_bssid,ble_uuid,ble_major,ble_minor,tx_power,rssi_threshold)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)
+         ON DUPLICATE KEY UPDATE
+         classroom_name = VALUES(classroom_name),
+         latitude = VALUES(latitude),
+         longitude = VALUES(longitude),
+         geofence_radius = VALUES(geofence_radius),
+         wifi_bssid = VALUES(wifi_bssid),
+         ble_uuid = VALUES(ble_uuid),
+         ble_major = VALUES(ble_major),
+         ble_minor = VALUES(ble_minor),
+         tx_power = VALUES(tx_power),
+         rssi_threshold = VALUES(rssi_threshold)",
         $vals, "ssddissssii"
     );
     jsonResp(['ok' => $res['ok'], 'id' => $res['insert_id']]);

@@ -175,7 +175,9 @@ try {
         throw new Exception("prepare failed: " . $conn->error);
     }
     $dupLock->bind_param("ssi", $student_id, $subject_id, $session_id);
-    $dupLock->execute();
+    if (!$dupLock->execute()) {
+        throw new Exception("execute failed: " . $dupLock->error);
+    }
     $dupRes = $dupLock->get_result();
     if ($dupRes && $dupRes->num_rows > 0) {
         $dupLock->close();

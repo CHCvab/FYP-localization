@@ -3,6 +3,10 @@
 require_once "connection.php";
 require_once "includes/session_helpers.php";
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 header("Content-Type: application/json");
 
 $method = $_SERVER['REQUEST_METHOD'];
