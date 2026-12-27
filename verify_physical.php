@@ -176,6 +176,9 @@ try {
         throw new Exception("prepare failed: " . $conn->error);
     }
     $stmt->bind_param("sssidiiids",
+        // s: student_id, s: subject_id, s: current_time, i: session_id,
+        // d: gps_distance, i: wifi_match, i: ble_match, i: raw_rssi,
+        // d: filtered_rssi, s: spoof_status
         $student_id, $subject_id, $current_time, $session_id,
         $gps_distance, $wifi_match, $ble_match, $raw_rssi, $filtered_rssi, $spoof_status
     );
