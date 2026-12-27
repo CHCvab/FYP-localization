@@ -154,11 +154,18 @@ if ($spoof_status !== 'CLEAN') {
 if (!is_dir("uploads_physical")) {
     mkdir("uploads_physical", 0777, true);
 }
+$image_b64 = $_POST['image'] ?? '';
+if (strlen($image_b64) > 5 * 1024 * 1024) {
+    exit("Image too large.");
+}
 $safe_id = preg_replace('/[^a-zA-Z0-9_-]/', '_', $student_id);
-$image_b64 = str_replace("data:image/jpeg;base64,", "", $_POST['image']);
+$image_b64 = str_replace("data:image/jpeg;base64,", "", $image_b64);
 $image_b64 = str_replace(" ", "+", $image_b64);
 $raw = base64_decode($image_b64);
-$filename = $safe_id . "_" . date("Ymd_His") . "_" . uniqid() . ".jpg";
+if ($raw === false) {
+    exit("Invalid image data.");
+}
+$filename = $safe_id . "_" . date("Ymd_His") . "_" . bin2hex(random_bytes(8)) . ".jpg";
 $final_filename = "uploads_physical/" . $filename;
 if (file_put_contents($final_filename, $raw) === false) {
     exit("Image save failed.");

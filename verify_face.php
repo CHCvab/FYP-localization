@@ -47,18 +47,11 @@ if ($now < $start || $now > $end) {
 }
 
 /* =========================
-   DUPLICATE CHECK (per day, face-recognition path uses date not session)
-========================= */
-$dup = db_select("SELECT 1 FROM attendance WHERE student_id = ? AND subject_id = ? AND attend_date = CURDATE() LIMIT 1", [$student_id, $subject_id], "ss");
-if ($dup && $dup->num_rows > 0) {
-    exit("Attendance already taken for today.");
-}
-
-/* =========================
    CALL FLASK FACE API
    POST image + student_id + subject_id + date
    Returns JSON: { status, message, student_id, score }
    PHP inserts the attendance record; the API only does face matching.
+   Duplicate check (per session) is done inside the transaction before insert.
 ========================= */
 $api_url = getenv('FACE_API_URL') ?: 'http://127.0.0.1:5001/verify';
 
@@ -112,20 +105,51 @@ switch ($status) {
         exit($data['message'] ?? "An error occurred. Please try again.");
 
     case 'SUCCESS':
+        /* Look up active session for this subject (per-session duplicate scoping) */
+        $sessionRes = db_select("SELECT id FROM attendance_sessions WHERE subject_id = ? AND session_status = 'OPEN' ORDER BY started_at DESC LIMIT 1", [$subject_id], "s");
+        $session_id = null;
+        if ($sessionRes && $sessionRes->num_rows > 0) {
+            $sessionRow = $sessionRes->fetch_assoc();
+            $session_id = (int)$sessionRow['id'];
+        }
+
         /* PHP inserts the attendance record (single writer, consistent with verify_physical.php) */
         $conn->begin_transaction();
         try {
+            /* Prevent duplicate attendance for the same session under concurrency.
+               Use raw prepare so FOR UPDATE lock persists until commit. */
+            if ($session_id !== null) {
+                $dupLock = $conn->prepare("SELECT 1 FROM attendance WHERE student_id = ? AND subject_id = ? AND session_id = ? LIMIT 1 FOR UPDATE");
+                $dupLock->bind_param("ssi", $student_id, $subject_id, $session_id);
+            } else {
+                $dupLock = $conn->prepare("SELECT 1 FROM attendance WHERE student_id = ? AND subject_id = ? AND session_id IS NULL LIMIT 1 FOR UPDATE");
+                $dupLock->bind_param("ss", $student_id, $subject_id);
+            }
+            if ($dupLock === false) {
+                throw new Exception("prepare failed: " . $conn->error);
+            }
+            if (!$dupLock->execute()) {
+                throw new Exception("execute failed: " . $dupLock->error);
+            }
+            $dupRes = $dupLock->get_result();
+            if ($dupRes && $dupRes->num_rows > 0) {
+                $dupLock->close();
+                $conn->rollback();
+                exit("Attendance already taken for this session.");
+            }
+            $dupLock->close();
+
             $current_time = date("H:i:s");
             $stmt = $conn->prepare(
                 "INSERT INTO attendance
                  (student_id, subject_id, attend_date, attend_time, status, mode, session_id,
                   gps_distance, wifi_match, ble_match, raw_rssi, filtered_rssi, spoof_status, face_accuracy)
-                 VALUES (?, ?, CURDATE(), ?, 'Present', 'Face', NULL, NULL, NULL, NULL, NULL, NULL, 'CLEAN', ?)"
+                 VALUES (?, ?, CURDATE(), ?, 'Present', 'Face', ?, NULL, NULL, NULL, NULL, NULL, 'CLEAN', ?)"
             );
             if ($stmt === false) {
                 throw new Exception("prepare failed: " . $conn->error);
             }
-            $stmt->bind_param("sssd", $student_id, $subject_id, $current_time, $face_accuracy);
+            $stmt->bind_param("sssid", $student_id, $subject_id, $current_time, $session_id, $face_accuracy);
             if (!$stmt->execute()) {
                 throw new Exception("execute failed: " . $stmt->error);
             }

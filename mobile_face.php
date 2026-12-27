@@ -13,13 +13,7 @@ if($subject_id == ''){
     die("Invalid QR Code");
 }
 
-$res = $conn->query("
-SELECT start_time, end_time
-FROM timetable
-WHERE subject_id='$subject_id'
-AND class_date = CURDATE()
-LIMIT 1
-");
+$res = db_select("SELECT start_time, end_time FROM timetable WHERE subject_id = ? AND class_date = CURDATE() LIMIT 1", [$subject_id], "s");
 
 if(!$res || $res->num_rows == 0){
     die("No class found for today.");

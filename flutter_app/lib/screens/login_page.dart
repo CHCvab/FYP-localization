@@ -28,7 +28,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('user_id', id);
-    await prefs.setString('user_password', pw);
     await prefs.setBool('is_logged_in', true);
 
     if (!mounted) return;

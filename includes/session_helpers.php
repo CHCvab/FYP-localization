@@ -6,6 +6,20 @@
 function open_session($conn, $classroom_id, $subject_id, $lecturer_id) {
     $conn->begin_transaction();
     try {
+        /* Only the lecturer who teaches the subject can open a session */
+        $own = $conn->prepare("SELECT 1 FROM subjects WHERE subject_id = ? AND lecturer = ? LIMIT 1");
+        if ($own === false) {
+            throw new Exception("prepare failed: " . $conn->error);
+        }
+        $own->bind_param("ss", $subject_id, $lecturer_id);
+        $own->execute();
+        $ownRes = $own->get_result();
+        if (!$ownRes || $ownRes->num_rows === 0) {
+            $own->close();
+            throw new Exception("You are not the lecturer for this subject.");
+        }
+        $own->close();
+
         // Lock existing open rows for this subject to prevent concurrent opens.
         // Use raw prepare+execute (not db_select) so the lock persists until commit.
         $lockStmt = $conn->prepare("SELECT id FROM attendance_sessions WHERE subject_id = ? AND session_status = 'OPEN' FOR UPDATE");

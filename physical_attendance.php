@@ -21,10 +21,13 @@ if(isset($_POST['update_class'])){
         $new_start = $_POST['new_start'];
         $new_end = $_POST['new_end'];
 
-        db_exec(
+        $res = db_exec(
             "UPDATE timetable SET class_date=?, start_time=?, end_time=? WHERE id=?",
             [$new_date, $new_start, $new_end, $id], "sssi"
         );
+        if (!$res['ok']) {
+            $sessionMsg = "Failed to update class: " . $conn->error;
+        }
     }
 }
 
