@@ -22,26 +22,12 @@ if(isset($_GET['filter']) && $_GET['from'] != "" && $_GET['to'] != ""){
     $from = $_GET['from'];
     $to   = $_GET['to'];
 
-    $result = $conn->query("
-        SELECT timetable.*, subjects.subject_name
-        FROM timetable
-        LEFT JOIN subjects ON timetable.subject_id = subjects.subject_id
-        WHERE subjects.lecturer = '$lecturer_name'
-        AND class_date BETWEEN '$from' AND '$to'
-        ORDER BY class_date, start_time
-    ");
+    $result = db_select("SELECT timetable.*, subjects.subject_name FROM timetable LEFT JOIN subjects ON timetable.subject_id = subjects.subject_id WHERE subjects.lecturer = ? AND class_date BETWEEN ? AND ? ORDER BY class_date, start_time", [$lecturer_name, $from, $to], "sss");
 
 }else{
 
     // Default weekly timetable
-    $result = $conn->query("
-        SELECT timetable.*, subjects.subject_name
-        FROM timetable
-        LEFT JOIN subjects ON timetable.subject_id = subjects.subject_id
-        WHERE subjects.lecturer = '$lecturer_name'
-        AND YEARWEEK(class_date,1)=YEARWEEK(CURDATE(),1)
-        ORDER BY class_date, start_time
-    ");
+    $result = db_select("SELECT timetable.*, subjects.subject_name FROM timetable LEFT JOIN subjects ON timetable.subject_id = subjects.subject_id WHERE subjects.lecturer = ? AND YEARWEEK(class_date,1)=YEARWEEK(CURDATE(),1) ORDER BY class_date, start_time", [$lecturer_name], "s");
 }
 ?>
 

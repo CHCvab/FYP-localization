@@ -12,12 +12,7 @@ $id = $_SESSION['user_id'];
 /* Register Face */
 if(isset($_POST['register_face'])){
 
-    $get = $conn->query("
-        SELECT users.name, students.student_id
-        FROM users
-        JOIN students ON users.id = students.id
-        WHERE users.id='$id'
-    ");
+    $get = db_select("SELECT users.name, students.student_id FROM users JOIN students ON users.id = students.id WHERE users.id = ?", [$id], "s");
 
     $data = $get->fetch_assoc();
 
@@ -37,11 +32,11 @@ if(isset($_POST['change_password'])){
     $old = $_POST['old_password'];
     $new = $_POST['new_password'];
 
-    $check = $conn->query("SELECT * FROM users WHERE id='$id' AND password='$old'");
+    $check = db_select("SELECT * FROM users WHERE id=? AND password=?", [$id, $old], "ss");
 
     if($check->num_rows > 0){
 
-        $conn->query("UPDATE users SET password='$new' WHERE id='$id'");
+        $db_exec("UPDATE users SET password=? WHERE id=?", [$new, $id], "ss");
         echo "<script>alert('Password updated successfully');</script>";
 
     }else{
@@ -55,12 +50,12 @@ if(isset($_POST['update_contact'])){
     $phone   = $_POST['phone'];
     $address = $_POST['address'];
 
-    $conn->query("
+    $db_exec("
         UPDATE users
-        SET phone='$phone',
-            address='$address'
-        WHERE id='$id'
-    ");
+        SET phone=?,
+            address=?
+        WHERE id=?
+    ", [$phone, $address, $id], "sss");
 
     echo "<script>alert('Contact updated successfully');</script>";
 }
@@ -70,10 +65,10 @@ $sql = "
 SELECT users.*, students.student_id, students.faculty, students.batch
 FROM users
 LEFT JOIN students ON users.id = students.id
-WHERE users.id='$id'
+WHERE users.id = ?
 ";
 
-$result = $conn->query($sql);
+$result = db_select($sql, [$id], "s");
 $row = $result->fetch_assoc();
 ?>
 

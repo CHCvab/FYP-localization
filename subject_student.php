@@ -14,12 +14,7 @@ $search = $_GET['search'] ?? '';
    GET STUDENT INFO
 ========================= */
 
-$student_query = $conn->query("
-SELECT student_id
-FROM students
-WHERE id='$user_id'
-LIMIT 1
-");
+$student_query = db_select("SELECT student_id FROM students WHERE id=? LIMIT 1", [$user_id], "s");
 
 $student = $student_query->fetch_assoc();
 $student_id = $student['student_id'];
@@ -28,12 +23,7 @@ $student_id = $student['student_id'];
    GET STUDENT NAME
 ========================= */
 
-$user_query = $conn->query("
-SELECT name
-FROM users
-WHERE id='$user_id'
-LIMIT 1
-");
+$user_query = db_select("SELECT name FROM users WHERE id=? LIMIT 1", [$user_id], "s");
 
 $user = $user_query->fetch_assoc();
 $name = $user['name'];
@@ -55,28 +45,33 @@ FROM student_subject
 LEFT JOIN subjects
 ON student_subject.subject_id = subjects.subject_id
 
-WHERE student_subject.student_id='$student_id'
+WHERE student_subject.student_id=?
 ";
+
+$params = [$student_id];
+$types = 's';
 
 if($search != ''){
 
     $sql .= " AND (
 
-        subjects.subject_id LIKE '%$search%' OR
-
-        subjects.subject_name LIKE '%$search%' OR
-
-        subjects.faculty LIKE '%$search%' OR
-
-        subjects.lecturer LIKE '%$search%'
+        subjects.subject_id LIKE ?
+        OR subjects.subject_name LIKE ?
+        OR subjects.faculty LIKE ?
+        OR subjects.lecturer LIKE ?
 
     )";
-
+    $search_like = '%' . $search . '%';
+    $params[] = $search_like;
+    $params[] = $search_like;
+    $params[] = $search_like;
+    $params[] = $search_like;
+    $types .= 'ssss';
 }
 
 $sql .= " ORDER BY subjects.subject_id ASC";
 
-$result = $conn->query($sql);
+$result = db_select($sql, $params, $types);
 ?>
 
 <!DOCTYPE html>

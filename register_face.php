@@ -14,10 +14,10 @@ $sql = "
 SELECT users.name, students.student_id
 FROM users
 JOIN students ON users.id = students.id
-WHERE users.id = '$id'
+WHERE users.id = ?
 ";
 
-$result = $conn->query($sql);
+$result = db_select($sql, [$id], "s");
 $row = $result->fetch_assoc();
 
 $student_id = $row['student_id'];

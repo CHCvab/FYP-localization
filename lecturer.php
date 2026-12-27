@@ -4,13 +4,9 @@ include "connection.php";
 
 $user_id = $_SESSION['user_id'];
 
-$lecturer_query = mysqli_query($conn,"
-SELECT lecturer_id
-FROM lecturers
-WHERE id='$user_id'
-");
+$lecturer_query = db_select("SELECT lecturer_id FROM lecturers WHERE id = ?", [$user_id], "s");
 
-$lecturer = mysqli_fetch_assoc($lecturer_query);
+$lecturer = $lecturer_query->fetch_assoc();
 
 $lecturer_name = $_SESSION['name'];
 
@@ -20,13 +16,9 @@ $today = date("Y-m-d");
    TOTAL SUBJECTS
 ========================= */
 
-$subject_query = mysqli_query($conn,"
-SELECT COUNT(*) AS total_subject
-FROM subjects
-WHERE lecturer='$lecturer_name'
-");
+$subject_query = db_select("SELECT COUNT(*) AS total_subject FROM subjects WHERE lecturer = ?", [$lecturer_name], "s");
 
-$subject_row = mysqli_fetch_assoc($subject_query);
+$subject_row = $subject_query->fetch_assoc();
 
 $total_subject = $subject_row['total_subject'];
 
@@ -35,15 +27,9 @@ $total_subject = $subject_row['total_subject'];
    TOTAL STUDENTS
 ========================= */
 
-$student_query = mysqli_query($conn,"
-SELECT COUNT(DISTINCT ss.student_id) AS total_students
-FROM student_subject ss
-INNER JOIN subjects s
-ON ss.subject_id = s.subject_id
-WHERE s.lecturer='$lecturer_name'
-");
+$student_query = db_select("SELECT COUNT(DISTINCT ss.student_id) AS total_students FROM student_subject ss INNER JOIN subjects s ON ss.subject_id = s.subject_id WHERE s.lecturer = ?", [$lecturer_name], "s");
 
-$student_row = mysqli_fetch_assoc($student_query);
+$student_row = $student_query->fetch_assoc();
 
 $total_students = $student_row['total_students'];
 
@@ -52,16 +38,9 @@ $total_students = $student_row['total_students'];
    CLASSES TODAY
 ========================= */
 
-$class_query = mysqli_query($conn,"
-SELECT COUNT(*) AS total_class
-FROM timetable t
-INNER JOIN subjects s
-ON t.subject_id = s.subject_id
-WHERE s.lecturer='$lecturer_name'
-AND t.class_date='$today'
-");
+$class_query = db_select("SELECT COUNT(*) AS total_class FROM timetable t INNER JOIN subjects s ON t.subject_id = s.subject_id WHERE s.lecturer = ? AND t.class_date = ?", [$lecturer_name, $today], "ss");
 
-$class_row = mysqli_fetch_assoc($class_query);
+$class_row = $class_query->fetch_assoc();
 
 $total_class = $class_row['total_class'];
 
@@ -70,16 +49,7 @@ $total_class = $class_row['total_class'];
    UPCOMING CLASSES
 ========================= */
 
-$upcoming_query = mysqli_query($conn,"
-SELECT t.*, s.subject_name
-FROM timetable t
-INNER JOIN subjects s
-ON t.subject_id = s.subject_id
-WHERE s.lecturer='$lecturer_name'
-AND t.class_date >= CURDATE()
-ORDER BY t.class_date ASC, t.start_time ASC
-LIMIT 5
-");9
+$upcoming_query = db_select("SELECT t.*, s.subject_name FROM timetable t INNER JOIN subjects s ON t.subject_id = s.subject_id WHERE s.lecturer = ? AND t.class_date >= CURDATE() ORDER BY t.class_date ASC, t.start_time ASC LIMIT 5", [$lecturer_name], "s");9
 ?>
 
 <!DOCTYPE html>
@@ -320,7 +290,7 @@ body{
     <?php
     if(mysqli_num_rows($upcoming_query)>0){
 
-        while($row=mysqli_fetch_assoc($upcoming_query)){
+        while($row=$upcoming_query->fetch_assoc()){
     ?>
 
         <div style="

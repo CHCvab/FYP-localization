@@ -16,12 +16,14 @@ FROM subjects s
 LEFT JOIN student_subject ss
 ON s.subject_id = ss.subject_id
 WHERE
-s.subject_id LIKE '%$keyword%'
-OR s.subject_name LIKE '%$keyword%'
-OR s.faculty LIKE '%$keyword%'
-OR s.lecturer LIKE '%$keyword%'
+s.subject_id LIKE ?
+OR s.subject_name LIKE ?
+OR s.faculty LIKE ?
+OR s.lecturer LIKE ?
 GROUP BY s.subject_id
 ";
+$keyword_like = '%' . $keyword . '%';
+$result = db_select($sql, [$keyword_like, $keyword_like, $keyword_like, $keyword_like], "ssss");
 }else{
     $sql = "
 SELECT
@@ -32,9 +34,7 @@ LEFT JOIN student_subject ss
 ON s.subject_id = ss.subject_id
 GROUP BY s.subject_id
 ";
-}
-
-$result = $conn->query($sql);
+$result = db_select($sql);
 
 /* EDIT */
 $edit = null;
@@ -42,10 +42,7 @@ $edit = null;
 if(isset($_GET['edit'])){
     $id = $_GET['edit'];
 
-    $editQuery = $conn->query("
-    SELECT * FROM subjects
-    WHERE id='$id'
-    ");
+    $editQuery = $db_select("SELECT * FROM subjects WHERE id=?", [$id], "s");
 
     $edit = $editQuery->fetch_assoc();
 }
@@ -58,12 +55,10 @@ if(isset($_POST['add_subject'])){
     $faculty      = $_POST['faculty'];
     $lecturer     = $_POST['lecturer'];
 
-    $conn->query("
-    INSERT INTO subjects
+    $db_exec("INSERT INTO subjects
     (subject_id, subject_name, faculty, lecturer)
     VALUES
-    ('$subject_id','$subject_name','$faculty','$lecturer')
-    ");
+    (?,?,?,?)", [$subject_id,$subject_name,$faculty,$lecturer], "ssss");
 
     header("Location: subject_admin.php");
     exit();
@@ -78,15 +73,15 @@ if(isset($_POST['update_subject'])){
     $faculty      = $_POST['faculty'];
     $lecturer     = $_POST['lecturer'];
 
-    $conn->query("
+    $db_exec("
     UPDATE subjects
     SET
-    subject_id='$subject_id',
-    subject_name='$subject_name',
-    faculty='$faculty',
-    lecturer='$lecturer'
-    WHERE id='$id'
-    ");
+    subject_id=?,
+    subject_name=?,
+    faculty=?,
+    lecturer=?
+    WHERE id=?
+    ", [$subject_id,$subject_name,$faculty,$lecturer,$id], "sssss");
 
     header("Location: subject_admin.php");
     exit();
@@ -97,10 +92,7 @@ if(isset($_GET['delete'])){
 
     $id = $_GET['delete'];
 
-    $conn->query("
-    DELETE FROM subjects
-    WHERE id='$id'
-    ");
+    $db_exec("DELETE FROM subjects WHERE id=?", [$id], "s");
 
     header("Location: subject_admin.php");
     exit();
@@ -556,4 +548,5 @@ tr:hover td{
 </div>
 
 </body>
+<?php } ?>
 </html>

@@ -10,11 +10,7 @@ if(isset($_GET['delete'])){
 
     $id = $_GET['delete'];
 
-    $conn->query("
-    DELETE FROM users
-    WHERE id='$id'
-    AND role='lecturer'
-    ");
+    $db_exec("DELETE FROM users WHERE id=?", [$id], "s");
 
     header("Location: lecturer_admin.php");
     exit();
@@ -31,19 +27,13 @@ if(isset($_POST['add_lecturer'])){
     $password = $_POST['password'];
 
     // insert into users table
-    $conn->query("
-        INSERT INTO users(name,email,phone,address,password,role)
-        VALUES('$name','$email','$phone','$address','$password','lecturer')
-    ");
+    $db_exec("INSERT INTO users(name,email,phone,address,password,role) VALUES(?,?,?,?,?,'lecturer')", [$name,$email,$phone,$address,$password], "sssss");
 
     // get auto id from users table
     $user_id = $conn->insert_id;
 
     // insert into lecturers table
-    $conn->query("
-        INSERT INTO lecturers(id, lecturer_id, faculty)
-        VALUES('$user_id','$lecturer_id','FIST')
-    ");
+    $db_exec("INSERT INTO lecturers(id, lecturer_id, faculty) VALUES(?,?,'FIST')", [$user_id,$lecturer_id], "is");
 
     header("Location: lecturer_admin.php");
     exit();
@@ -57,13 +47,7 @@ if(isset($_GET['edit'])){
 
     $id = $_GET['edit'];
 
-    $editQuery = $conn->query("
-    SELECT users.*, lecturers.lecturer_id
-    FROM users
-    LEFT JOIN lecturers
-    ON users.id = lecturers.id
-    WHERE users.id='$id'
-    ");
+    $editQuery = db_select("SELECT users.*, lecturers.lecturer_id FROM users LEFT JOIN lecturers ON users.id = lecturers.id WHERE users.id = ?", [$id], "s");
 
     $edit = $editQuery->fetch_assoc();
 }
@@ -78,16 +62,16 @@ if(isset($_POST['update_lecturer'])){
     $address  = $_POST['address'];
     $password = $_POST['password'];
 
-    $conn->query("
-    UPDATE users
-    SET
-    name='$name',
-    email='$email',
-    phone='$phone',
-    address='$address',
-    password='$password'
-    WHERE id='$id'
-    ");
+    $db_exec("
+        UPDATE users
+        SET
+        name=?,
+        email=?,
+        phone=?,
+        address=?,
+        password=?
+        WHERE id=?
+    ", [$name,$email,$phone,$address,$password,$id], "ssssss");
 
     header("Location: lecturer_admin.php");
     exit();
@@ -103,20 +87,26 @@ ON users.id = lecturers.id
 WHERE users.role='lecturer'
 ";
 
-if($search != ''){
+$params = [];
+$types = '';
 
+if($search != ''){
     $sql .= "
     AND (
-        users.name LIKE '%$search%'
-        OR users.email LIKE '%$search%'
-        OR lecturers.lecturer_id LIKE '%$search%'
-    )
-    ";
+        users.name LIKE ?
+        OR users.email LIKE ?
+        OR lecturers.lecturer_id LIKE ?
+    )";
+    $search_like = '%' . $search . '%';
+    $params[] = $search_like;
+    $params[] = $search_like;
+    $params[] = $search_like;
+    $types .= 'sss';
 }
 
 $sql .= " ORDER BY users.id DESC";
 
-$result = $conn->query($sql);
+$result = db_select($sql, $params, $types);
 ?>
 
 <!DOCTYPE html>
@@ -661,3 +651,5 @@ tr:hover{
 
 </body>
 </html>
+
+

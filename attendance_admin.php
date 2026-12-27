@@ -19,35 +19,17 @@ $date    = $_GET['date'] ?? '';
    STATISTICS
 ========================= */
 
-$total_records = $conn->query("
-SELECT COUNT(*) AS total
-FROM attendance
-")->fetch_assoc()['total'];
+$total_records = db_select("SELECT COUNT(*) AS total FROM attendance")->fetch_assoc()['total'];
 
-$total_students = $conn->query("
-SELECT COUNT(DISTINCT student_id) AS total
-FROM attendance
-")->fetch_assoc()['total'];
+$total_students = db_select("SELECT COUNT(DISTINCT student_id) AS total FROM attendance")->fetch_assoc()['total'];
 
-$total_subjects = $conn->query("
-SELECT COUNT(DISTINCT subject_id) AS total
-FROM attendance
-")->fetch_assoc()['total'];
+$total_subjects = db_select("SELECT COUNT(DISTINCT subject_id) AS total FROM attendance")->fetch_assoc()['total'];
 
 $today = date("Y-m-d");
 
-$today_present = $conn->query("
-SELECT COUNT(*) AS total
-FROM attendance
-WHERE attend_date='$today'
-AND status='Present'
-")->fetch_assoc()['total'];
+$today_present = db_select("SELECT COUNT(*) AS total FROM attendance WHERE attend_date=? AND status='Present'", [$today], "s")->fetch_assoc()['total'];
 
-$today_total = $conn->query("
-SELECT COUNT(*) AS total
-FROM attendance
-WHERE attend_date='$today'
-")->fetch_assoc()['total'];
+$today_total = $db_select("SELECT COUNT(*) AS total FROM attendance WHERE attend_date=?", [$today], "s")->fetch_assoc()['total'];
 
 $attendance_rate = ($today_total > 0)
 ? round(($today_present / $today_total) * 100)
@@ -83,35 +65,40 @@ ON attendance.subject_id = subjects.subject_id
 WHERE 1
 ";
 
-/* FILTERS */
+$params = [];
+$types = '';
 
 if($student != ''){
-    $sql .= "
-    AND (
-        attendance.student_id LIKE '%$student%'
-        OR users.name LIKE '%$student%'
+    $sql .= " AND (
+        attendance.student_id LIKE ? OR
+        users.name LIKE ?
     )";
+    $student_like = '%' . $student . '%';
+    $params[] = $student_like;
+    $params[] = $student_like;
+    $types .= 'ss';
 }
 
 if($subject != ''){
-    $sql .= "
-    AND (
-        attendance.subject_id LIKE '%$subject%'
-        OR subjects.subject_name LIKE '%$subject%'
+    $sql .= " AND (
+        attendance.subject_id LIKE ? OR
+        subjects.subject_name LIKE ?
     )";
+    $subject_like = '%' . $subject . '%';
+    $params[] = $subject_like;
+    $params[] = $subject_like;
+    $types .= 'ss';
 }
 
 if($date != ''){
-    $sql .= "
-    AND attendance.attend_date='$date'
-    ";
+    $sql .= " AND attendance.attend_date=?";
+    $params[] = $date;
+    $types .= 's';
 }
-
-/* ORDER */
 
 $sql .= " ORDER BY attendance.id DESC";
 
-$result = $conn->query($sql);
+$result = db_select($sql, $params, $types);
 
 ?>
 

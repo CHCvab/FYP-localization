@@ -12,22 +12,28 @@ $lecturer = $_SESSION['name'];
 /* =========================
    SEARCH
 ========================= */
-$where = " WHERE s.lecturer='$lecturer' ";
+$where = " WHERE s.lecturer=? ";
+$params = [$lecturer];
+$types = 's';
 
 if(isset($_GET['search']) && $_GET['keyword'] != ""){
 
     $keyword = $_GET['keyword'];
 
     $where .= " AND (
-        s.subject_id LIKE '%$keyword%'
-        OR s.subject_name LIKE '%$keyword%'
+        s.subject_id LIKE ?
+        OR s.subject_name LIKE ?
     )";
+    $keyword_like = '%' . $keyword . '%';
+    $params[] = $keyword_like;
+    $params[] = $keyword_like;
+    $types .= 'ss';
 }
 
 /* =========================
    DISPLAY DATA
 ========================= */
-$result = $conn->query("
+$result = db_select("
     SELECT
         s.subject_id,
         s.subject_name,
@@ -38,7 +44,7 @@ $result = $conn->query("
     $where
     GROUP BY s.subject_id, s.subject_name
     ORDER BY s.subject_id ASC
-");
+", $params, $types);
 ?>
 
 <!DOCTYPE html>
@@ -347,3 +353,4 @@ td{
 
 </body>
 </html>
+

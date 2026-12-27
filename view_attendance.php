@@ -20,38 +20,44 @@ SELECT
     users.name,
     subjects.subject_name
 FROM attendance
-
-LEFT JOIN students
-    ON attendance.student_id = students.student_id
-
-LEFT JOIN users
-    ON students.id = users.id
-
-LEFT JOIN subjects
-    ON attendance.subject_id = subjects.subject_id
-
-WHERE subjects.lecturer = '$lecturer'
+LEFT JOIN students ON attendance.student_id = students.student_id
+LEFT JOIN users ON students.id = users.id
+LEFT JOIN subjects ON attendance.subject_id = subjects.subject_id
+WHERE subjects.lecturer = ?
 ";
 
-/* Filters */
+$params = [$lecturer];
+$types = 's';
+
 if($search != ''){
-    $sql .= "
-    AND (
-        attendance.student_id LIKE '%$search%' OR
-        users.name LIKE '%$search%'
+    $sql .= " AND (
+        attendance.student_id LIKE ? OR
+        users.name LIKE ?
     )";
+    $search_like = '%' . $search . '%';
+    $params[] = $search_like;
+    $params[] = $search_like;
+    $types .= 'ss';
 }
 
 if($date != ''){
-    $sql .= " AND attendance.attend_date = '$date'";
+    $sql .= " AND attendance.attend_date = ?";
+    $params[] = $date;
+    $types .= 's';
 }
 
 if($time != ''){
-    $sql .= " AND attendance.attend_time LIKE '$time%'";
+    $sql .= " AND attendance.attend_time LIKE ?";
+    $time_like = $time . '%';
+    $params[] = $time_like;
+    $types .= 's';
 }
 
 if($class != ''){
-    $sql .= " AND attendance.subject_id LIKE '%$class%'";
+    $sql .= " AND attendance.subject_id LIKE ?";
+    $class_like = '%' . $class . '%';
+    $params[] = $class_like;
+    $types .= 's';
 }
 
 $sql .= "
@@ -59,7 +65,7 @@ ORDER BY attendance.attend_date DESC,
 attendance.attend_time DESC
 ";
 
-$result = $conn->query($sql);
+$result = db_select($sql, $params, $types);
 ?>
 
 <!DOCTYPE html>

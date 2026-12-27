@@ -20,29 +20,19 @@ if(isset($_POST['add_subject'])){
 
         foreach($subject_ids as $subject_id){
 
-            $check = $conn->query("
-            SELECT *
-            FROM student_subject
-            WHERE student_id='$student_id'
-            AND subject_id='$subject_id'
-            ");
+            $check = db_select("SELECT * FROM student_subject WHERE student_id=? AND subject_id=?", [$student_id, $subject_id], "ss");
 
             if($check->num_rows == 0){
 
-                $conn->query("
-                INSERT INTO student_subject(student_id,subject_id)
-                VALUES('$student_id','$subject_id')
-                ");
+                $db_exec("INSERT INTO student_subject(student_id,subject_id) VALUES(?,?)", [$student_id,$subject_id], "ss");
 
                 // Auto-update total_student_enroll in subjects table
-                $conn->query("
-                UPDATE subjects
-                SET total_student_enroll = (
-                    SELECT COUNT(*) FROM student_subject
-                    WHERE subject_id = '$subject_id'
-                )
-                WHERE subject_id = '$subject_id'
-                ");
+                $db_exec("UPDATE subjects
+    SET total_student_enroll = (
+        SELECT COUNT(*) FROM student_subject
+        WHERE subject_id = ?
+    )
+    WHERE subject_id = ?", [$subject_id,$subject_id], "ss");
             }
         }
     }
@@ -59,21 +49,15 @@ if(isset($_GET['remove'])){
 
     $remove = $_GET['remove'];
 
-    $conn->query("
-    DELETE FROM student_subject
-    WHERE student_id='$student_id'
-    AND subject_id='$remove'
-    ");
+    $db_exec("DELETE FROM student_subject WHERE student_id=?$student_id", [$student_id], "s");
 
     // Auto-update total_student_enroll in subjects table
-    $conn->query("
-    UPDATE subjects
+    $db_exec("UPDATE subjects
     SET total_student_enroll = (
         SELECT COUNT(*) FROM student_subject
-        WHERE subject_id = '$remove'
+        WHERE subject_id = ?
     )
-    WHERE subject_id = '$remove'
-    ");
+    WHERE subject_id = ?", [$remove,$remove], "ss");
 
     header("Location: subject_view.php?student_id=$student_id");
     exit();
@@ -83,31 +67,19 @@ if(isset($_GET['remove'])){
    STUDENT INFO
 ========================= */
 
-$student = $conn->query("
-SELECT 
-users.name,
-students.student_id
-FROM students
-LEFT JOIN users
-ON students.id = users.id
-WHERE students.student_id='$student_id'
-")->fetch_assoc();
+$student = db_select("SELECT users.name, students.student_id FROM students LEFT JOIN users ON students.id = users.id WHERE students.student_id=?", [$student_id], "s")->fetch_assoc();
 
 /* =========================
    ALL SUBJECTS
 ========================= */
 
-$subjects = $conn->query("
-SELECT *
-FROM subjects
-ORDER BY subject_id ASC
-");
+$subjects = db_select("SELECT * FROM subjects ORDER BY subject_id ASC");
 
 /* =========================
    ENROLLED SUBJECTS
 ========================= */
 
-$enrolled = $conn->query("
+$enrolled = db_select("
 SELECT 
 subjects.subject_id,
 subjects.subject_name,
@@ -116,9 +88,9 @@ subjects.lecturer
 FROM student_subject
 LEFT JOIN subjects
 ON student_subject.subject_id = subjects.subject_id
-WHERE student_subject.student_id='$student_id'
+WHERE student_subject.student_id = ?
 ORDER BY subjects.subject_id ASC
-");
+", [$student_id], "s");
 ?>
 
 <!DOCTYPE html>

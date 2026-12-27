@@ -18,24 +18,14 @@ $today      = date("Y-m-d");
    from first class until today
 ========================= */
 
-$total_query = mysqli_query($conn,
-"SELECT COUNT(*) as total
- FROM timetable t
- JOIN student_subject ss
-   ON t.subject_id = ss.subject_id
- WHERE ss.student_id = '$student_id'
- AND t.class_date <= CURDATE()");
+$total_query = db_select("SELECT COUNT(*) as total FROM timetable t JOIN student_subject ss ON t.subject_id = ss.subject_id WHERE ss.student_id = ? AND t.class_date <= CURDATE()", [$student_id], "s");
 
-$total_row = mysqli_fetch_assoc($total_query);
+$total_row = $total_query->fetch_assoc();
 $total     = $total_row['total'];
 
-$present_query = mysqli_query($conn,
-"SELECT COUNT(*) as present
- FROM attendance
- WHERE student_id = '$student_id'
- AND status = 'Present'");
+$present_query = db_select("SELECT COUNT(*) as present FROM attendance WHERE student_id = ? AND status = 'Present'", [$student_id], "s");
 
-$present_row = mysqli_fetch_assoc($present_query);
+$present_row = $present_query->fetch_assoc();
 $present     = $present_row['present'];
 
 $attendance_rate = 0;
@@ -47,12 +37,9 @@ if($total > 0){
    TOTAL ENROLLED SUBJECTS
 ========================= */
 
-$subject_query = mysqli_query($conn,
-"SELECT COUNT(*) as total_subject
- FROM student_subject
- WHERE student_id = '$student_id'");
+$subject_query = db_select("SELECT COUNT(*) as total_subject FROM student_subject WHERE student_id = ?", [$student_id], "s");
 
-$subject_row   = mysqli_fetch_assoc($subject_query);
+$subject_row   = $subject_query->fetch_assoc();
 $total_subject = $subject_row['total_subject'];
 
 /* =========================
@@ -60,15 +47,9 @@ $total_subject = $subject_row['total_subject'];
    Only enrolled subjects
 ========================= */
 
-$class_query = mysqli_query($conn,
-"SELECT COUNT(*) as total_class
- FROM timetable t
- JOIN student_subject ss
-   ON t.subject_id = ss.subject_id
- WHERE ss.student_id = '$student_id'
- AND t.class_date = '$today'");
+$class_query = db_select("SELECT COUNT(*) as total_class FROM timetable t JOIN student_subject ss ON t.subject_id = ss.subject_id WHERE ss.student_id = ? AND t.class_date = ?", [$student_id, $today], "ss");
 
-$class_row   = mysqli_fetch_assoc($class_query);
+$class_row   = $class_query->fetch_assoc();
 $total_class = $class_row['total_class'];
 
 /* =========================
@@ -76,16 +57,7 @@ $total_class = $class_row['total_class'];
    Only enrolled subjects
 ========================= */
 
-$schedule_query = mysqli_query($conn,
-"SELECT t.*, s.subject_name
- FROM timetable t
- JOIN subjects s
-   ON t.subject_id = s.subject_id
- JOIN student_subject ss
-   ON t.subject_id = ss.subject_id
- WHERE ss.student_id = '$student_id'
- AND t.class_date = '$today'
- ORDER BY t.start_time ASC");
+$schedule_query = db_select("SELECT t.*, s.subject_name FROM timetable t JOIN subjects s ON t.subject_id = s.subject_id JOIN student_subject ss ON t.subject_id = ss.subject_id WHERE ss.student_id = ? AND t.class_date = ? ORDER BY t.start_time ASC", [$student_id, $today], "ss");
 
 /* =========================
    PER-SUBJECT ATTENDANCE
@@ -95,25 +67,7 @@ $schedule_query = mysqli_query($conn,
    class until today
 ========================= */
 
-$subject_rate_query = mysqli_query($conn,
-"SELECT
-    s.subject_id,
-    s.subject_name,
-    COUNT(t.id)            AS total_classes,
-    SUM(CASE WHEN a.status = 'Present' THEN 1 ELSE 0 END) AS attended
- FROM student_subject ss
- JOIN subjects s
-   ON ss.subject_id = s.subject_id
- LEFT JOIN timetable t
-   ON t.subject_id = s.subject_id
-   AND t.class_date <= CURDATE()
- LEFT JOIN attendance a
-   ON a.subject_id = s.subject_id
-   AND a.student_id = '$student_id'
-   AND a.attend_date = t.class_date
- WHERE ss.student_id = '$student_id'
- GROUP BY s.subject_id, s.subject_name
- ORDER BY s.subject_id ASC");
+$subject_rate_query = db_select("SELECT s.subject_id, s.subject_name, COUNT(t.id) AS total_classes, SUM(CASE WHEN a.status = 'Present' THEN 1 ELSE 0 END) AS attended FROM student_subject ss JOIN subjects s ON ss.subject_id = s.subject_id LEFT JOIN timetable t ON t.subject_id = s.subject_id AND t.class_date <= CURDATE() LEFT JOIN attendance a ON a.subject_id = s.subject_id AND a.student_id = ? AND a.attend_date = t.class_date WHERE ss.student_id = ? GROUP BY s.subject_id, s.subject_name ORDER BY s.subject_id ASC", [$student_id, $student_id], "ss");
 
 $subject_rates = [];
 while($sr = mysqli_fetch_assoc($subject_rate_query)){
@@ -316,8 +270,8 @@ body{ font-family:'Poppins',sans-serif; background:#f4f8ff; display:flex; }
             <p>Your class timetable for today.</p>
         </div>
         <div class="schedule-box">
-        <?php if(mysqli_num_rows($schedule_query) > 0): ?>
-            <?php while($row = mysqli_fetch_assoc($schedule_query)): ?>
+        <?php if($schedule_query->num_rows > 0): ?>
+            <?php while($row = $schedule_query->fetch_assoc()): ?>
             <div class="schedule-item">
                 <div>
                     <div class="time"><?php echo date("h:i A", strtotime($row['start_time'])); ?></div>

@@ -13,12 +13,7 @@ $user_id = $_SESSION['user_id'];
    GET STUDENT ID
 ========================= */
 
-$student_query = $conn->query("
-    SELECT student_id
-    FROM students
-    WHERE id='$user_id'
-    LIMIT 1
-");
+$student_query = db_select("SELECT student_id FROM students WHERE id = ? LIMIT 1", [$user_id], "s");
 
 $student_row = $student_query->fetch_assoc();
 $student_id  = $student_row['student_id'];
@@ -35,36 +30,12 @@ if(isset($_GET['filter']) && $_GET['from'] != "" && $_GET['to'] != ""){
     $from = $_GET['from'];
     $to   = $_GET['to'];
 
-    $result = $conn->query("
-        SELECT
-            t.*,
-            s.subject_name
-        FROM timetable t
-        JOIN subjects s
-            ON t.subject_id = s.subject_id
-        JOIN student_subject ss
-            ON s.subject_id = ss.subject_id
-        WHERE ss.student_id = '$student_id'
-        AND t.class_date BETWEEN '$from' AND '$to'
-        ORDER BY t.class_date, t.start_time
-    ");
+    $result = db_select("SELECT t.*, s.subject_name FROM timetable t JOIN subjects s ON t.subject_id = s.subject_id JOIN student_subject ss ON s.subject_id = ss.subject_id WHERE ss.student_id = ? AND t.class_date BETWEEN ? AND ? ORDER BY t.class_date, t.start_time", [$student_id, $from, $to], "sss");
 
 }else{
 
     /* Default — show this week */
-    $result = $conn->query("
-        SELECT
-            t.*,
-            s.subject_name
-        FROM timetable t
-        JOIN subjects s
-            ON t.subject_id = s.subject_id
-        JOIN student_subject ss
-            ON s.subject_id = ss.subject_id
-        WHERE ss.student_id = '$student_id'
-        AND YEARWEEK(t.class_date, 1) = YEARWEEK(CURDATE(), 1)
-        ORDER BY t.class_date, t.start_time
-    ");
+    $result = db_select("SELECT t.*, s.subject_name FROM timetable t JOIN subjects s ON t.subject_id = s.subject_id JOIN student_subject ss ON s.subject_id = ss.subject_id WHERE ss.student_id = ? AND YEARWEEK(t.class_date, 1) = YEARWEEK(CURDATE(), 1) ORDER BY t.class_date, t.start_time", [$student_id], "s");
 }
 ?>
 

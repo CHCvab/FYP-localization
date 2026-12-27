@@ -4,7 +4,8 @@ $date = $_GET['date'] ?? '';
 $time = $_GET['time'] ?? '';
 
 $current_slot = floor(time() / 10);
-$token = md5("secret_salt".$current_slot);
+$qr_salt = getenv('QR_TOKEN_SALT') ?: 'attendance_fyp_qr_salt';
+$token = hash_hmac('sha256', (string)$current_slot, $qr_salt);
 ?>
 
 <!DOCTYPE html>

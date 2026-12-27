@@ -15,24 +15,13 @@ if(isset($_POST['update'])){
     $start = $_POST['start_time'];
     $end   = $_POST['end_time'];
 
-    $conn->query("
-        UPDATE timetable
-        SET class_date='$date',
-            start_time='$start',
-            end_time='$end'
-        WHERE id='$id'
-    ");
+    $db_exec("UPDATE timetable SET class_date=?, start_time=?, end_time=? WHERE id=?", [$date,$start,$end,$id], "ssss");
 
     header("Location: timetable_admin.php");
     exit();
 }
 
-$result = $conn->query("
-SELECT timetable.*, subjects.subject_name
-FROM timetable
-LEFT JOIN subjects ON timetable.subject_id = subjects.subject_id
-WHERE timetable.id='$id'
-");
+$result = db_select("SELECT timetable.*, subjects.subject_name FROM timetable LEFT JOIN subjects ON timetable.subject_id = subjects.subject_id WHERE timetable.id=?", [$id], "s");
 
 $row = $result->fetch_assoc();
 ?>

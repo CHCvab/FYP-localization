@@ -11,25 +11,19 @@ if(!isset($_SESSION['user_id']) || $_SESSION['role'] != 'admin'){
    TOTAL STUDENTS
 ========================= */
 
-$student_total = $conn->query(
-"SELECT COUNT(*) AS total FROM students"
-)->fetch_assoc()['total'];
+$student_total = db_select("SELECT COUNT(*) AS total FROM students")->fetch_assoc()['total'];
 
 /* =========================
    TOTAL LECTURERS
 ========================= */
 
-$lecturer_total = $conn->query(
-"SELECT COUNT(*) AS total FROM lecturers"
-)->fetch_assoc()['total'];
+$lecturer_total = db_select("SELECT COUNT(*) AS total FROM lecturers")->fetch_assoc()['total'];
 
 /* =========================
    TOTAL SUBJECTS
 ========================= */
 
-$subject_total = $conn->query(
-"SELECT COUNT(*) AS total FROM subjects"
-)->fetch_assoc()['total'];
+$subject_total = db_select("SELECT COUNT(*) AS total FROM subjects")->fetch_assoc()['total'];
 
 /* =========================
    TODAY ATTENDANCE
@@ -37,18 +31,9 @@ $subject_total = $conn->query(
 
 $today = date("Y-m-d");
 
-$present = $conn->query("
-SELECT COUNT(*) AS total
-FROM attendance
-WHERE attend_date='$today'
-AND status='Present'
-")->fetch_assoc()['total'];
+$present = db_select("SELECT COUNT(*) AS total FROM attendance WHERE attend_date=? AND status='Present'", [$today], "s")->fetch_assoc()['total'];
 
-$total_today = $conn->query("
-SELECT COUNT(*) AS total
-FROM attendance
-WHERE attend_date='$today'
-")->fetch_assoc()['total'];
+$total_today = db_select("SELECT COUNT(*) AS total FROM attendance WHERE attend_date=?", [$today], "s")->fetch_assoc()['total'];
 
 $attendance_rate = ($total_today > 0)
 ? round(($present / $total_today) * 100)
@@ -58,9 +43,7 @@ $attendance_rate = ($total_today > 0)
    TOTAL TIMETABLE
 ========================= */
 
-$timetable_total = $conn->query(
-"SELECT COUNT(*) AS total FROM timetable"
-)->fetch_assoc()['total'];
+$timetable_total = db_select("SELECT COUNT(*) AS total FROM timetable")->fetch_assoc()['total'];
 
 $total_records =
 $student_total +

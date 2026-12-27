@@ -10,10 +10,7 @@ if(isset($_GET['delete'])){
 
     $id = $_GET['delete'];
 
-    $conn->query("
-        DELETE FROM timetable
-        WHERE id='$id'
-    ");
+    $db_exec("DELETE FROM timetable WHERE id=?", [$id], "s");
 
     header("Location: timetable_admin.php");
     exit();
@@ -56,22 +53,14 @@ if(isset($_POST['add'])){
 
                 $class_date = $date->format('Y-m-d');
 
-                $check = $conn->query("
-                    SELECT id
-                    FROM timetable
-                    WHERE subject_id='$subject_id'
-                    AND class_date='$class_date'
-                    AND start_time='$start_time'
-                ");
+                $check = db_select("SELECT id FROM timetable WHERE subject_id=? AND class_date=? AND start_time=?", [$subject_id, $class_date, $start_time], "sss");
 
                 if($check->num_rows == 0){
 
-                    $conn->query("
-                        INSERT INTO timetable
+                    $db_exec("INSERT INTO timetable
                         (subject_id,class_date,start_time,end_time)
                         VALUES
-                        ('$subject_id','$class_date','$start_time','$end_time')
-                    ");
+                        (?,?,?,?)", [$subject_id,$class_date,$start_time,$end_time], "ssss");
                 }
             }
         }
@@ -91,11 +80,7 @@ if(isset($_GET['edit'])){
 
     $id = $_GET['edit'];
 
-    $editQuery = $conn->query("
-        SELECT *
-        FROM timetable
-        WHERE id='$id'
-    ");
+    $editQuery = $db_select("SELECT * FROM timetable WHERE id=?", [$id], "s");
 
     $edit = $editQuery->fetch_assoc();
 }
@@ -113,15 +98,15 @@ if(isset($_POST['update'])){
     $start_time = $_POST['start_time'];
     $end_time   = $_POST['end_time'];
 
-    $conn->query("
+    $db_exec("
         UPDATE timetable
         SET
-        subject_id='$subject_id',
-        class_date='$class_date',
-        start_time='$start_time',
-        end_time='$end_time'
-        WHERE id='$id'
-    ");
+        subject_id=?,
+        class_date=?,
+        start_time=?,
+        end_time=?
+        WHERE id=?
+    ", [$subject_id,$class_date,$start_time,$end_time,$id], "sssss");
 
     header("Location: timetable_admin.php");
     exit();
@@ -138,25 +123,11 @@ if(isset($_GET['filter']) &&
     $from = $_GET['from_date'];
     $to   = $_GET['to_date'];
 
-    $result = $conn->query("
-        SELECT timetable.*, subjects.subject_name
-        FROM timetable
-        LEFT JOIN subjects
-        ON timetable.subject_id = subjects.subject_id
-        WHERE class_date BETWEEN '$from' AND '$to'
-        ORDER BY class_date,start_time
-    ");
+    $result = db_select("SELECT timetable.*, subjects.subject_name FROM timetable LEFT JOIN subjects ON timetable.subject_id = subjects.subject_id WHERE class_date BETWEEN ? AND ? ORDER BY class_date,start_time", [$from, $to], "ss");
 
 }else{
 
-    $result = $conn->query("
-        SELECT timetable.*, subjects.subject_name
-        FROM timetable
-        LEFT JOIN subjects
-        ON timetable.subject_id = subjects.subject_id
-        WHERE YEARWEEK(class_date,1)=YEARWEEK(CURDATE(),1)
-        ORDER BY class_date,start_time
-    ");
+    $result = db_select("SELECT timetable.*, subjects.subject_name FROM timetable LEFT JOIN subjects ON timetable.subject_id = subjects.subject_id WHERE YEARWEEK(class_date,1)=YEARWEEK(CURDATE(),1) ORDER BY class_date,start_time");
 }
 ?>
 
@@ -458,7 +429,7 @@ tr:hover td{
 <select name="subject_id" required>
 
 <?php
-$subjectQuery = $conn->query("SELECT * FROM subjects");
+$subjectQuery = db_select("SELECT * FROM subjects");
 
 while($subject = $subjectQuery->fetch_assoc()){
 ?>
@@ -568,7 +539,7 @@ while($subject = $subjectQuery->fetch_assoc()){
 <option value="">Select Subject</option>
 
 <?php
-$subjectQuery = $conn->query("SELECT * FROM subjects");
+$subjectQuery = db_select("SELECT * FROM subjects");
 
 while($subject = $subjectQuery->fetch_assoc()){
 ?>

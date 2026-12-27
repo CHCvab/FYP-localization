@@ -54,37 +54,21 @@ $student_id = $_SESSION['student_id'];
 ========================= */
 
 // Total classes scheduled TODAY for this student
-$total_query = mysqli_query($conn,
-"SELECT COUNT(*) as total
- FROM timetable t
- JOIN student_subject ss
-   ON t.subject_id = ss.subject_id
- WHERE ss.student_id = '$student_id'
- AND t.class_date = CURDATE()");
+$total_query = db_select("SELECT COUNT(*) as total FROM timetable t JOIN student_subject ss ON t.subject_id = ss.subject_id WHERE ss.student_id = ? AND t.class_date = CURDATE()", [$student_id], "s");
 
-$total_row    = mysqli_fetch_assoc($total_query);
+$total_row    = $total_query->fetch_assoc();
 $total        = $total_row['total'];
 
 // Classes student ATTENDED today
-$present_query = mysqli_query($conn,
-"SELECT COUNT(*) as total
- FROM attendance
- WHERE student_id = '$student_id'
- AND status = 'Present'
- AND attend_date = CURDATE()");
+$present_query = db_select("SELECT COUNT(*) as total FROM attendance WHERE student_id = ? AND status = 'Present' AND attend_date = CURDATE()", [$student_id], "s");
 
-$present_row  = mysqli_fetch_assoc($present_query);
+$present_row  = $present_query->fetch_assoc();
 $present      = $present_row['total'];
 
 // Late today
-$late_query = mysqli_query($conn,
-"SELECT COUNT(*) as total
- FROM attendance
- WHERE student_id = '$student_id'
- AND status = 'Late'
- AND attend_date = CURDATE()");
+$late_query = db_select("SELECT COUNT(*) as total FROM attendance WHERE student_id = ? AND status = 'Late' AND attend_date = CURDATE()", [$student_id], "s");
 
-$late_row     = mysqli_fetch_assoc($late_query);
+$late_row     = $late_query->fetch_assoc();
 $late         = $late_row['total'];
 
 // Absent = total scheduled today - attended - late
@@ -101,11 +85,7 @@ if($total > 0){
    ATTENDANCE RECORDS
 ========================= */
 
-$attendance_query = mysqli_query($conn,
-"SELECT *
- FROM attendance
- WHERE student_id='$student_id'
- ORDER BY attend_date DESC, attend_time DESC");
+$attendance_query = db_select("SELECT * FROM attendance WHERE student_id = ? ORDER BY attend_date DESC, attend_time DESC", [$student_id], "s");
 ?>
 
 <!DOCTYPE html>

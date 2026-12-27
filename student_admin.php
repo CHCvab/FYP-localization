@@ -15,18 +15,14 @@ if(isset($_GET['delete'])){
 
     $id = $_GET['delete'];
 
-    $getStudent = $conn->query("
-        SELECT student_id
-        FROM students
-        WHERE id='$id'
-    ");
+    $getStudent = $db_select("SELECT student_id FROM students WHERE id=?", [$id], "s");
 
     $student = $getStudent->fetch_assoc();
     $student_id = $student['student_id'];
 
-    $conn->query("DELETE FROM users WHERE id='$id'");
-    $conn->query("DELETE FROM students WHERE id='$id'");
-    $conn->query("DELETE FROM attendance WHERE student_id='$student_id'");
+    $db_exec("DELETE FROM users WHERE id=?", [$id], "s");
+    $db_exec("DELETE FROM students WHERE id=?", [$id], "s");
+    $db_exec("DELETE FROM attendance WHERE student_id=?", [$student_id], "s");
 
     header("Location: student_admin.php");
     exit();
@@ -39,7 +35,7 @@ if(isset($_GET['edit'])){
 
     $id = $_GET['edit'];
 
-    $editQuery = $conn->query("
+    $editQuery = db_select("
         SELECT 
         students.id,
         students.student_id,
@@ -56,8 +52,8 @@ if(isset($_GET['edit'])){
         LEFT JOIN users
         ON students.id = users.id
 
-        WHERE students.id='$id'
-    ");
+        WHERE students.id=?
+    ", [$id], "s");
 
     $edit = $editQuery->fetch_assoc();
 }
@@ -74,29 +70,29 @@ if(isset($_POST['add_student'])){
     $batch      = $_POST['batch'];
     $password   = $_POST['password'];
 
-    $conn->query("
+    $db_exec("
         INSERT INTO users(name,email,phone,address,password,role)
         VALUES(
-            '$name',
-            '$email',
-            '$phone',
-            '$address',
-            '$password',
+            ?,
+            ?,
+            ?,
+            ?,
+            ?,
             'student'
         )
-    ");
+    ", [$name,$email,$phone,$address,$password], "sssss");
 
     $user_id = $conn->insert_id;
 
-    $conn->query("
+    $db_exec("
         INSERT INTO students(student_id,faculty,batch,id)
         VALUES(
-            '$student_id',
-            '$faculty',
-            '$batch',
-            '$user_id'
+            ?,
+            ?,
+            ?,
+            ?
         )
-    ");
+    ", [$student_id,$faculty,$batch,$user_id], "ssss");
 
     header("Location: student_admin.php");
     exit();
@@ -115,25 +111,25 @@ if(isset($_POST['update_student'])){
     $batch      = $_POST['batch'];
     $password   = $_POST['password'];
 
-    $conn->query("
+    $db_exec("
         UPDATE users
         SET
-        name='$name',
-        email='$email',
-        phone='$phone',
-        address='$address',
-        password='$password'
-        WHERE id='$id'
-    ");
+        name=?,
+        email=?,
+        phone=?,
+        address=?,
+        password=?
+        WHERE id=?
+    ", [$name,$email,$phone,$address,$password,$id], "ssssss");
 
-    $conn->query("
+    $db_exec("
         UPDATE students
         SET
-        student_id='$student_id',
-        faculty='$faculty',
-        batch='$batch'
-        WHERE id='$id'
-    ");
+        student_id=?,
+        faculty=?,
+        batch=?
+        WHERE id=?
+    ", [$student_id,$faculty,$batch,$id], "ssss");
 
     header("Location: student_admin.php");
     exit();
@@ -159,19 +155,26 @@ ON students.id = users.id
 WHERE 1
 ";
 
+$params = [];
+$types = '';
+
 if($search != ''){
     $sql .= "
     AND (
-        students.student_id LIKE '%$search%'
-        OR users.name LIKE '%$search%'
-        OR users.email LIKE '%$search%'
-    )
-    ";
+        students.student_id LIKE ?
+        OR users.name LIKE ?
+        OR users.email LIKE ?
+    )";
+    $search_like = '%' . $search . '%';
+    $params[] = $search_like;
+    $params[] = $search_like;
+    $params[] = $search_like;
+    $types .= 'sss';
 }
 
 $sql .= " ORDER BY students.id DESC";
 
-$result = $conn->query($sql);
+$result = db_select($sql, $params, $types);
 ?>
 
 <!DOCTYPE html>

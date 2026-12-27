@@ -18,15 +18,13 @@ if(isset($_POST['update_class'])){
     $new_start = $_POST['new_start'];
     $new_end = $_POST['new_end'];
 
-    $sql = "
+    $db_exec("
     UPDATE timetable
-    SET class_date='$new_date',
-        start_time='$new_start',
-        end_time='$new_end'
-    WHERE id='$id'
-    ";
-
-    $conn->query($sql);
+    SET class_date=?,
+        start_time=?,
+        end_time=?
+    WHERE id=?
+", [$new_date,$new_start,$new_end,$id], "ssss");
 }
 
 /* SEARCH */
@@ -36,29 +34,38 @@ if(isset($_GET['search'])){
     $date       = $_GET['class_date'] ?? '';
     $time       = $_GET['start_time'] ?? '';
 
+    $params = [$lecturer];
+    $types = 's';
     $sql = "
     SELECT timetable.*, subjects.subject_name
     FROM timetable
     LEFT JOIN subjects
         ON timetable.subject_id = subjects.subject_id
-    WHERE subjects.lecturer = '$lecturer'
+    WHERE subjects.lecturer = ?
     ";
 
     if($subject_id != ''){
-        $sql .= " AND timetable.subject_id LIKE '%$subject_id%'";
+        $sql .= " AND timetable.subject_id LIKE ?";
+        $subject_id_like = '%' . $subject_id . '%';
+        $params[] = $subject_id_like;
+        $types .= 's';
     }
 
     if($date != ''){
-        $sql .= " AND timetable.class_date = '$date'";
+        $sql .= " AND timetable.class_date = ?";
+        $params[] = $date;
+        $types .= 's';
     }
 
     if($time != ''){
-        $sql .= " AND timetable.start_time = '$time'";
+        $sql .= " AND timetable.start_time = ?";
+        $params[] = $time;
+        $types .= 's';
     }
 
     $sql .= " ORDER BY timetable.class_date, timetable.start_time";
 
-    $result = $conn->query($sql);
+    $result = $db_select($sql, $params, $types);
 }
 ?>
 <!DOCTYPE html>
