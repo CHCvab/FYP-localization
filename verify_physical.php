@@ -163,14 +163,9 @@ try {
     if ($dupRes && $dupRes->num_rows > 0) {
         $dupLock->close();
         $conn->rollback();
-        if (file_exists($final_filename)) {
-            unlink($final_filename);
-        }
         exit("Attendance already taken for this session.");
     }
     $dupLock->close();
-
-    $current_time = date("H:i:s");
     $stmt = $conn->prepare(
         "INSERT INTO attendance
          (student_id, subject_id, attend_date, attend_time, status, mode, session_id,

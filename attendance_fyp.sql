@@ -83,20 +83,6 @@ CREATE TABLE `attendance_sessions` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `classroom_location`
--- (legacy GPS-only table, kept for backward compatibility)
---
-
-CREATE TABLE `classroom_location` (
-  `id` int(11) NOT NULL,
-  `subject_id` varchar(50) DEFAULT NULL,
-  `latitude` double DEFAULT NULL,
-  `longitude` double DEFAULT NULL,
-  `radius` int(11) DEFAULT NULL,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
 -- Table structure for table `lecturers`
 --
 
@@ -196,12 +182,8 @@ ALTER TABLE `attendance_sessions`
   ADD KEY `classroom_id` (`classroom_id`),
   ADD KEY `subject_id` (`subject_id`);
 
---
--- Indexes for table `classroom_location`
---
 
-ALTER TABLE `classroom_location`
-  ADD PRIMARY KEY (`id`);
+
 
 --
 -- Indexes for table `lecturers`
@@ -264,8 +246,7 @@ ALTER TABLE `classroom_hardware_signatures`
 ALTER TABLE `attendance_sessions`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
-ALTER TABLE `classroom_location`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=131;
+
 
 ALTER TABLE `student_subject`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=53;
@@ -293,8 +274,6 @@ ALTER TABLE `attendance_sessions`
   ADD CONSTRAINT `attendance_sessions_ibfk_1` FOREIGN KEY (`classroom_id`) REFERENCES `classroom_hardware_signatures` (`id`) ON DELETE CASCADE,
   ADD CONSTRAINT `attendance_sessions_ibfk_2` FOREIGN KEY (`subject_id`) REFERENCES `subjects` (`subject_id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
-ALTER TABLE `classroom_location`
-  ADD CONSTRAINT `classroom_location_ibfk_1` FOREIGN KEY (`subject_id`) REFERENCES `subjects` (`subject_id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE `lecturers`
   ADD CONSTRAINT `lecturers_ibfk_1` FOREIGN KEY (`id`) REFERENCES `users` (`id`) ON DELETE CASCADE;

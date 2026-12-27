@@ -106,7 +106,7 @@ class ApiService {
     return Session.fromJson(data as Map<String, dynamic>);
   }
 
-  /// Submit student verification (GPS + Wi-Fi + BLE + image).
+  /// Submit student verification (GPS + Wi-Fi + BLE).
   Future<Map<String, dynamic>> verifyAttendance({
     required String studentId,
     required String subjectId,
