@@ -1,11 +1,13 @@
 import 'dart:convert';
 
+import 'package:attendance_flutter/screens/admin/register_classroom.dart';
 import 'package:attendance_flutter/screens/student/verify_page.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:flutter/material.dart';
 
-/// Student screen: scan the lecturer's QR code to obtain the subject_id,
-/// then navigate to the verification page.
+/// Scan screen: reads QR codes posted in rooms (room_code=...) or by the
+/// lecturer (subject_id=...). Room codes navigate to classroom registration;
+/// subject IDs navigate to student verification.
 class ScanQrScreen extends StatefulWidget {
   const ScanQrScreen({super.key});
 
@@ -23,12 +25,24 @@ class _ScanQrScreenState extends State<ScanQrScreen> {
 
     setState(() => _scanning = false);
 
-    // Expected QR payload: subject_id=TIA6213 (or JSON with subject_id)
+    // Room code QR (posted in a room): register the classroom.
+    final roomCode = _extractRoomCode(code);
+    if (roomCode.isNotEmpty) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RegisterClassroomScreen(initialCode: roomCode),
+        ),
+      );
+      return;
+    }
+
+    // Subject ID QR (lecturer's): go to student verification.
     final subjectId = _extractSubjectId(code);
     if (subjectId.isEmpty) {
       setState(() => _scanning = true);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('QR does not contain a valid subject ID')),
+        const SnackBar(content: Text('QR does not contain a valid subject ID or room code')),
       );
       return;
     }
@@ -37,6 +51,18 @@ class _ScanQrScreenState extends State<ScanQrScreen> {
       context,
       MaterialPageRoute(builder: (_) => VerifyPage(subjectId: subjectId)),
     );
+  }
+
+  String _extractRoomCode(String raw) {
+    if (raw.contains('room_code=')) {
+      final parts = raw.split('room_code=');
+      return parts.last.split(RegExp(r'[&"\s]')).first;
+    }
+    if (raw.contains('classroom_code=')) {
+      final parts = raw.split('classroom_code=');
+      return parts.last.split(RegExp(r'[&"\s]')).first;
+    }
+    return '';
   }
 
   String _extractSubjectId(String raw) {

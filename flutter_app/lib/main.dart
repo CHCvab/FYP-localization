@@ -32,6 +32,7 @@ class AttendanceApp extends StatelessWidget {
         '/login': (context) => const LoginScreen(),
         '/login-role': (context) => const RolePicker(),
         '/admin/register': (context) => const RegisterClassroomScreen(),
+        '/register': (context) => const RegisterClassroomScreen(),
         '/student/scan': (context) => const ScanQrScreen(),
       },
     );

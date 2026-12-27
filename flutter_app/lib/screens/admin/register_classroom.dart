@@ -6,11 +6,12 @@ import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
-/// Admin screen: register a classroom's hardware profile (GPS boundary + Wi-Fi BSSID + BLE iBeacon).
-/// Only accessible by admin accounts.
+/// Screen: register a classroom's hardware profile (GPS boundary + Wi-Fi BSSID + BLE iBeacon).
 /// Wi-Fi and BLE scanning are Android-only; iOS falls back to manual entry.
+/// Scanning a room QR code pre-fills the classroom code via [initialCode].
 class RegisterClassroomScreen extends StatefulWidget {
-  const RegisterClassroomScreen({super.key});
+  final String? initialCode;
+  const RegisterClassroomScreen({super.key, this.initialCode});
 
   @override
   State<RegisterClassroomScreen> createState() => _RegisterClassroomScreenState();
@@ -35,6 +36,14 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
   bool _loading = false;
   String _msg = '';
   Position? _position;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialCode != null && widget.initialCode!.isNotEmpty) {
+      _codeCtrl.text = widget.initialCode!;
+    }
+  }
 
   @override
   void dispose() {
@@ -146,7 +155,7 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Register Classroom (Admin)')),
+      appBar: AppBar(title: const Text('Register Classroom')),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Form(
