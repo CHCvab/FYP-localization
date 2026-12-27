@@ -9,7 +9,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Student verification page: captures GPS, Wi-Fi BSSID, BLE iBeacon RSSI,
-/// and a photo, then POSTs to verify_physical.php.
+/// then POSTs to verify_physical.php.
 /// Wi-Fi and BLE scanning are Android-only; iOS falls back to manual entry.
 class VerifyPage extends StatefulWidget {
   final String subjectId;

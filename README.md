@@ -44,7 +44,7 @@ git clone https://github.com/<your-username>/<repo-name>.git
 ```
 
 ### 2. Set up the database
-Create a MySQL database named `attendance_fyp` and import `attendance_fyp.sql`, which contains the schema for `users`, `students`, `lecturers`, `subjects`, `student_subject`, `timetable`, `classroom_location`, and `attendance`.
+Create a MySQL database named `attendance_fyp` and import `attendance_fyp.sql`, which contains the schema for `users`, `students`, `lecturers`, `subjects`, `student_subject`, `timetable`, `classroom_hardware_signatures`, `attendance_sessions`, and `attendance`.
 
 ```bash
 mysql -u root -p attendance_fyp < attendance_fyp.sql
