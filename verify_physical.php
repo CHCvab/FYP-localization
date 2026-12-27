@@ -7,7 +7,6 @@ require_once "includes/rf_helpers.php";
 date_default_timezone_set("Asia/Kuala_Lumpur");
 header("Content-Type: text/plain; charset=utf-8");
 
-$image        = $_POST['image'] ?? '';
 $student_id   = $_POST['student_id'] ?? '';
 $subject_id   = $_POST['subject_id'] ?? '';
 $lat          = $_POST['lat'] ?? '';

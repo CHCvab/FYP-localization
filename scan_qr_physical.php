@@ -20,12 +20,12 @@ if($subject_id == ''){
    TOKEN CHECK (QR expiry)
 ========================= */
 $current_slot = floor(time()/10);
+$qr_salt = getenv('QR_TOKEN_SALT') ?: 'attendance_fyp_qr_salt';
+$v1 = hash_hmac('sha256', (string)$current_slot, $qr_salt);
+$v2 = hash_hmac('sha256', (string)($current_slot-1), $qr_salt);
+$v3 = hash_hmac('sha256', (string)($current_slot+1), $qr_salt);
 
-$v1 = md5("secret_salt".$current_slot);
-$v2 = md5("secret_salt".($current_slot-1));
-$v3 = md5("secret_salt".($current_slot+1));
-
-if($token != $v1 && $token != $v2 && $token != $v3){
+if($token !== $v1 && $token !== $v2 && $token !== $v3){
     die("
     <h2 style='text-align:center;margin-top:50px'>
     QR Expired. Scan Again.</h2>");

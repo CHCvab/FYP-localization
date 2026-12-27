@@ -31,19 +31,6 @@ if (!isset($_SESSION['role']) || !in_array($_SESSION['role'], ['lecturer', 'admi
 
 $conn->begin_transaction();
 try {
-    /* legacy GPS-only table (kept for backward compatibility) */
-    $res = db_exec("DELETE FROM classroom_location WHERE subject_id = ?", [$subject_id], "s");
-    if (!$res['ok']) {
-        throw new Exception("delete failed: " . $conn->error);
-    }
-    $res = db_exec(
-        "INSERT INTO classroom_location (subject_id, latitude, longitude, radius) VALUES (?, ?, ?, ?)",
-        [$subject_id, (float)$lat, (float)$lng, $radius], "sdsi"
-    );
-    if (!$res['ok']) {
-        throw new Exception("insert failed: " . $conn->error);
-    }
-
     /* hardware signature profile (classroom_code = subject_id) */
     $res = db_exec(
         "INSERT INTO classroom_hardware_signatures

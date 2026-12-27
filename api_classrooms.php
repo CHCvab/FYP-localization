@@ -21,7 +21,7 @@ if ($method === 'GET' && in_array($action, ['list', ''], true)) {
         $res = db_select("SELECT * FROM classroom_hardware_signatures WHERE id = ?", [(int)$classroom_id], "i");
         jsonResp($res ? ($res->fetch_assoc() ?: null) : null);
     }
-    $res = db_select("SELECT * FROM classroom_hardware_signatures ORDER BY created_at DESC");
+    $res = db_select("SELECT * FROM classroom_hardware_signatures ORDER BY created_at DESC LIMIT 100");
     jsonResp($res ? $res->fetch_all(MYSQLI_ASSOC) : []);
 }
 

@@ -1,13 +1,10 @@
-import 'dart:io';
-
 import 'package:attendance_flutter/services/api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
-/// Screen: register a classroom's hardware profile (GPS boundary + Wi-Fi BSSID + BLE iBeacon).
-/// Wi-Fi and BLE scanning are Android-only; iOS falls back to manual entry.
+/// Screen: register a classroom's hardware profile (GPS + Wi-Fi BSSID + BLE iBeacon).
+/// Wi-Fi BSSID and BLE iBeacon values are entered manually.
 /// Scanning a room QR code pre-fills the classroom code via [initialCode].
 class RegisterClassroomScreen extends StatefulWidget {
   final String? initialCode;
@@ -25,9 +22,8 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
   final _nameCtrl = TextEditingController();
   final _radiusCtrl = TextEditingController(text: '100');
 
-  // Hardware fields (manual fallback if native scan fails / on iOS)
+  // Hardware fields (manual entry)
   final _wifiCtrl = TextEditingController();
-  final _bleUuidCtrl = TextEditingController();
   final _bleMajorCtrl = TextEditingController();
   final _bleMinorCtrl = TextEditingController();
   final _rssiCtrl = TextEditingController(text: '-70');
@@ -51,7 +47,6 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
     _nameCtrl.dispose();
     _radiusCtrl.dispose();
     _wifiCtrl.dispose();
-    _bleUuidCtrl.dispose();
     _bleMajorCtrl.dispose();
     _bleMinorCtrl.dispose();
     _rssiCtrl.dispose();
@@ -82,33 +77,6 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
     setState(() => _msg = 'Wi-Fi BSSID scanning is not available in this build. Enter the BSSID manually.');
   }
 
-  Future<void> _scanBle() async {
-    if (!Platform.isAndroid) {
-      setState(() => _msg = 'BLE scanning is Android-only in this build.');
-      return;
-    }
-    try {
-      FlutterBluePlus.startScan(timeout: const Duration(seconds: 4));
-      final sub = FlutterBluePlus.scanResults.listen((results) {
-        for (final r in results) {
-          final name = r.device.name;
-          if (name.isNotEmpty) {
-            setState(() {
-              _msg = 'BLE device found: $name (enter UUID manually)';
-            });
-            return;
-          }
-        }
-      });
-      await Future.delayed(const Duration(seconds: 4));
-      await sub.cancel();
-    } catch (e) {
-      setState(() => _msg = 'BLE scan failed: $e');
-    } finally {
-      await FlutterBluePlus.stopScan();
-    }
-  }
-
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     if (_position == null) {
@@ -129,7 +97,6 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
         longitude: _position!.longitude,
         geofenceRadius: int.tryParse(_radiusCtrl.text) ?? 100,
         wifiBssid: _wifiCtrl.text.trim().isEmpty ? null : _wifiCtrl.text.trim(),
-        bleUuid: _bleUuidCtrl.text.trim().isEmpty ? null : _bleUuidCtrl.text.trim(),
         bleMajor: _bleMajorCtrl.text.trim().isEmpty ? null : _bleMajorCtrl.text.trim(),
         bleMinor: _bleMinorCtrl.text.trim().isEmpty ? null : _bleMinorCtrl.text.trim(),
         rssiThreshold: int.tryParse(_rssiCtrl.text),
@@ -212,18 +179,6 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
                   ElevatedButton.icon(
                     onPressed: _scanWifi,
                     icon: const Icon(Icons.wifi),
-                    label: const Text('Scan'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(child: _textField(_bleUuidCtrl, 'BLE UUID')),
-                  const SizedBox(width: 8),
-                  ElevatedButton.icon(
-                    onPressed: _scanBle,
-                    icon: const Icon(Icons.bluetooth),
                     label: const Text('Scan'),
                   ),
                 ],

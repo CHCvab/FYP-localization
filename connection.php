@@ -122,6 +122,15 @@ function record_failed_login($username, $ip) {
     }
     $data[$key]['count'] = (int)($data[$key]['count'] ?? 0) + 1;
     $data[$key]['last_fail'] = $now;
+
+    /* Prune entries older than 15 min to keep the file bounded */
+    $cutoff = $now - 900;
+    foreach ($data as $k => $v) {
+        if ((int)($v['last_fail'] ?? 0) < $cutoff) {
+            unset($data[$k]);
+        }
+    }
+
     file_put_contents($file, json_encode($data), LOCK_EX);
     _failedLoginsUnlock($fp);
 }
