@@ -1,11 +1,9 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:attendance_flutter/models/session.dart';
 import 'package:attendance_flutter/services/api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,7 +34,6 @@ class _VerifyPageState extends State<VerifyPage> {
   Session? _session;
   Position? _position;
   List<int> _rssiSamples = [];
-  String? _imageBase64;
 
   @override
   void initState() {
@@ -107,17 +104,6 @@ class _VerifyPageState extends State<VerifyPage> {
     }
   }
 
-  Future<void> _pickImage() async {
-    final picker = ImagePicker();
-    final file = await picker.pickImage(source: ImageSource.camera, imageQuality: 70);
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-    setState(() {
-      _imageBase64 = base64Encode(bytes);
-      _msg = 'Image captured.';
-    });
-  }
-
   Future<void> _verify() async {
     if (_studentCtrl.text.trim().isEmpty) {
       setState(() => _msg = 'Enter your Student ID.');
@@ -129,10 +115,6 @@ class _VerifyPageState extends State<VerifyPage> {
     }
     if (_session == null || _session!.sessionStatus != 'OPEN') {
       setState(() => _msg = 'Session is not open.');
-      return;
-    }
-    if (_imageBase64 == null) {
-      setState(() => _msg = 'Capture an image first.');
       return;
     }
 
@@ -152,7 +134,6 @@ class _VerifyPageState extends State<VerifyPage> {
         bleMajor: _bleMajorCtrl.text.trim().isEmpty ? null : _bleMajorCtrl.text.trim(),
         bleMinor: _bleMinorCtrl.text.trim().isEmpty ? null : _bleMinorCtrl.text.trim(),
         rssiSamples: _rssiSamples.isNotEmpty ? _rssiSamples : null,
-        imageBase64: _imageBase64!,
       );
 
       setState(() {
@@ -233,26 +214,16 @@ class _VerifyPageState extends State<VerifyPage> {
               children: [
                 Expanded(
                   child: ElevatedButton.icon(
-                    onPressed: _pickImage,
-                    icon: const Icon(Icons.camera_alt),
-                    label: const Text('Photo'),
+                    onPressed: _loading ? null : _verify,
+                    icon: const Icon(Icons.check_circle),
+                    label: const Text('Submit Attendance'),
                   ),
                 ),
-                const SizedBox(width: 8),
-                if (_imageBase64 != null)
-                  const Text('✓', style: TextStyle(color: Colors.green)),
               ],
             ),
             const SizedBox(height: 20),
             if (_msg.isNotEmpty)
               Text(_msg, style: TextStyle(color: _isSuccess ? Colors.green : Colors.red)),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: _loading ? null : _verify,
-              child: _loading
-                  ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('Submit Attendance'),
-            ),
             const SizedBox(height: 20),
             const Text(
               'Wi-Fi BSSID and BLE scanning work on Android. On iOS, only GPS + BLE foreground are available.',

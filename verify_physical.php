@@ -7,7 +7,6 @@ require_once "includes/rf_helpers.php";
 date_default_timezone_set("Asia/Kuala_Lumpur");
 header("Content-Type: text/plain; charset=utf-8");
 
-$image        = $_POST['image'] ?? '';
 $student_id   = $_POST['student_id'] ?? '';
 $subject_id   = $_POST['subject_id'] ?? '';
 $lat          = $_POST['lat'] ?? '';
@@ -23,9 +22,6 @@ $rssi_samples = $_POST['rssi_samples'] ?? ''; // JSON array of RSSI numbers
    ========================= */
 if ($lat === '' || $lng === '') {
     exit("Location not detected.");
-}
-if ($image === '') {
-    exit("No image.");
 }
 if ($student_id === '') {
     exit("Student ID required.");
@@ -149,29 +145,6 @@ if ($spoof_status !== 'CLEAN') {
 }
 
 /* =========================
-   SAVE CAPTURED IMAGE (before DB transaction so a failed write prevents attendance)
-   ========================= */
-if (!is_dir("uploads_physical")) {
-    mkdir("uploads_physical", 0777, true);
-}
-$image_b64 = $_POST['image'] ?? '';
-if (strlen($image_b64) > 5 * 1024 * 1024) {
-    exit("Image too large.");
-}
-$safe_id = preg_replace('/[^a-zA-Z0-9_-]/', '_', $student_id);
-$image_b64 = str_replace("data:image/jpeg;base64,", "", $image_b64);
-$image_b64 = str_replace(" ", "+", $image_b64);
-$raw = base64_decode($image_b64);
-if ($raw === false) {
-    exit("Invalid image data.");
-}
-$filename = $safe_id . "_" . date("Ymd_His") . "_" . bin2hex(random_bytes(8)) . ".jpg";
-$final_filename = "uploads_physical/" . $filename;
-if (file_put_contents($final_filename, $raw) === false) {
-    exit("Image save failed.");
-}
-
-/* =========================
    INSERT ATTENDANCE (transaction, all RF audit columns, mode='Physical')
    ========================= */
 $conn->begin_transaction();
@@ -218,9 +191,6 @@ try {
     $conn->commit();
 } catch (Throwable $e) {
     $conn->rollback();
-    if (file_exists($final_filename)) {
-        unlink($final_filename);
-    }
     exit("Attendance record failed: " . $e->getMessage());
     }
 

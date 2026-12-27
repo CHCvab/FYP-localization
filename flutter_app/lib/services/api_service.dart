@@ -117,7 +117,6 @@ class ApiService {
     String? bleMajor,
     String? bleMinor,
     List<int>? rssiSamples,
-    required String imageBase64,
   }) async {
     await ensureCsrfToken();
     final res = await postForm('/verify_physical.php', {
@@ -131,7 +130,6 @@ class ApiService {
       if (bleMinor != null) 'ble_minor': bleMinor,
       if (rssiSamples != null)
         'rssi_samples': jsonEncode(rssiSamples),
-      'image': imageBase64,
     });
     return {
       'statusCode': res.statusCode,
