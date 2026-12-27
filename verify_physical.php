@@ -131,6 +131,8 @@ if ($has_expected_ble) {
 
 /* =========================
    SPOOF DETERMINATION
+   GPS is the primary geofence, BLE is fine-grained proximity.
+   Wi-Fi BSSID is coarse classroom identification only — not a spoof determinant.
    ========================= */
 $spoof_status = 'CLEAN';
 
@@ -138,9 +140,8 @@ if (!$gps_in_radius) {
     $spoof_status = 'ROOM_BOUNDARY_EXCEEDED';
 } elseif ($has_expected_ble && !$ble_match) {
     $spoof_status = 'ROOM_BOUNDARY_EXCEEDED';
-} elseif ($has_expected_wifi && !$wifi_match && !$ble_match) {
-    $spoof_status = 'ROOM_BOUNDARY_EXCEEDED';
 }
+// Wi-Fi match is recorded for audit only; mismatch does not reject.
 
 /* Reject spoofed attempts before any DB write */
 if ($spoof_status !== 'CLEAN') {
@@ -223,7 +224,7 @@ echo "Attendance Success (Physical/Hybrid)\n";
 echo "Student ID: $student_id\n";
 echo "Session ID: $session_id\n";
 echo "Distance: " . round($gps_distance, 2) . " m / radius $geofence_radius m\n";
-echo "Wi-Fi match: " . ($wifi_match ? 'yes' : 'no') . "\n";
+echo "Wi-Fi coarse ID: " . ($wifi_match ? 'match' : 'no match') . "\n";
 echo "BLE match: " . ($ble_match ? 'yes' : 'no') .
      " (filtered RSSI: " . ($filtered_rssi ?? 'n/a') . ", threshold: $rssi_threshold)\n";
 echo "Spoof status: $spoof_status\n";
