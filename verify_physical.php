@@ -214,6 +214,7 @@ try {
         unlink($final_filename);
     }
     exit("Attendance record failed: " . $e->getMessage());
+    }
 
 /* =========================
    SUCCESS
