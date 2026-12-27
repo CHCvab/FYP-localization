@@ -125,7 +125,7 @@ switch ($status) {
             if ($stmt === false) {
                 throw new Exception("prepare failed: " . $conn->error);
             }
-            $stmt->bind_param("ssids", $student_id, $subject_id, $current_time, $face_accuracy);
+            $stmt->bind_param("sssd", $student_id, $subject_id, $current_time, $face_accuracy);
             if (!$stmt->execute()) {
                 throw new Exception("execute failed: " . $stmt->error);
             }

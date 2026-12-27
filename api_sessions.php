@@ -21,9 +21,6 @@ function jsonResp($data, $code = 200) {
 if ($method === 'POST' && in_array($action, ['open', 'close'], true)) {
     $p = json_decode(file_get_contents('php://input'), true) ?: $_POST;
     csrf_check($p['csrf_token'] ?? $_POST['csrf_token'] ?? '') or jsonResp(['error' => 'Invalid CSRF token'], 403);
-    if (!isset($_SESSION['role']) || !in_array($_SESSION['role'], ['lecturer', 'admin'], true)) {
-        jsonResp(['error' => 'Unauthorized: lecturer or admin only'], 403);
-    }
     $classroom_id = (int)($p['classroom_id'] ?? 0);
     $subject_id   = $p['subject_id'] ?? '';
     $lecturer_id  = $p['lecturer_id'] ?? ($_SESSION['name'] ?? null);
