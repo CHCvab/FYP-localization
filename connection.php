@@ -1,0 +1,130 @@
+<?php
+$host = "localhost";
+$user = "root";
+$pass = "";
+$db   = "attendance_fyp";
+$port = 3306;
+
+$conn = new mysqli($host, $user, $pass, $db, $port);
+
+if ($conn->connect_error) {
+    die("Connection Failed: " . $conn->connect_error);
+}
+
+$conn->set_charset("utf8");
+
+/* =========================
+   PREPARED-STATEMENT WRAPPERS
+   Replace interpolated $conn->query calls to prevent SQL injection.
+   $types: "s" string, "i" int, "d" double, "b" blob
+   ========================= */
+function db_select($sql, $params = [], $types = "") {
+    global $conn;
+    $stmt = $conn->prepare($sql);
+    if ($stmt === false) {
+        return false;
+    }
+    if ($params) {
+        $stmt->bind_param($types, ...$params);
+    }
+    $stmt->execute();
+    $res = $stmt->get_result();
+    $stmt->close();
+    return $res;
+}
+
+function db_exec($sql, $params = [], $types = "") {
+    global $conn;
+    $stmt = $conn->prepare($sql);
+    if ($stmt === false) {
+        return false;
+    }
+    if ($params) {
+        $stmt->bind_param($types, ...$params);
+    }
+    $ok = $stmt->execute();
+    $affected = $stmt->affected_rows;
+    $insertId = $stmt->insert_id;
+    $stmt->close();
+    return ["ok" => (bool)$ok, "affected_rows" => $affected, "insert_id" => $insertId];
+}
+
+/* =========================
+   CSRF PROTECTION
+   ========================= */
+function csrf_token() {
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function csrf_input() {
+    return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars(csrf_token(), ENT_QUOTES) . '">';
+}
+
+function csrf_check($token = null) {
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    $token = $token ?? ($_POST['csrf_token'] ?? '');
+    return isset($_SESSION['csrf_token']) && hash_equals($_SESSION['csrf_token'], $token);
+}
+
+/* =========================
+   LOGIN RATE LIMITING
+   5 failures per 15 min per username+IP, stored in failed_logins.json
+   ========================= */
+function failedLoginsPath() {
+    return __DIR__ . '/failed_logins.json';
+}
+
+function record_failed_login($username, $ip) {
+    $file = failedLoginsPath();
+    $data = [];
+    if (file_exists($file)) {
+        $data = json_decode(file_get_contents($file), true) ?: [];
+    }
+    $key = strtolower((string)$username) . '|' . (string)$ip;
+    $now = time();
+    if (!isset($data[$key])) {
+        $data[$key] = ['count' => 0, 'first_fail' => $now];
+    }
+    if ($now - (int)($data[$key]['first_fail'] ?? $now) > 900) {
+        $data[$key] = ['count' => 0, 'first_fail' => $now];
+    }
+    $data[$key]['count'] = (int)($data[$key]['count'] ?? 0) + 1;
+    $data[$key]['last_fail'] = $now;
+    file_put_contents($file, json_encode($data), LOCK_EX);
+}
+
+function clear_failed_login($username, $ip) {
+    $file = failedLoginsPath();
+    if (!file_exists($file)) {
+        return;
+    }
+    $data = json_decode(file_get_contents($file), true) ?: [];
+    unset($data[strtolower((string)$username) . '|' . (string)$ip]);
+    file_put_contents($file, json_encode($data), LOCK_EX);
+}
+
+function is_login_rate_limited($username, $ip) {
+    $file = failedLoginsPath();
+    if (!file_exists($file)) {
+        return false;
+    }
+    $data = json_decode(file_get_contents($file), true) ?: [];
+    $key = strtolower((string)$username) . '|' . (string)$ip;
+    if (!isset($data[$key])) {
+        return false;
+    }
+    $now = time();
+    if ($now - (int)($data[$key]['first_fail'] ?? $now) > 900) {
+        return false;
+    }
+    return ((int)($data[$key]['count'] ?? 0) >= 5);
+}
+?>
