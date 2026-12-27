@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:attendance_flutter/models/session.dart';
 import 'package:attendance_flutter/services/api_service.dart';
@@ -47,7 +46,6 @@ class _VerifyPageState extends State<VerifyPage> {
 
   Future<void> _loadRole() async {
     final prefs = await SharedPreferences.getInstance();
-    final role = prefs.getString('user_role') ?? 'student';
     _studentCtrl.text = prefs.getString('student_id') ?? '';
   }
 

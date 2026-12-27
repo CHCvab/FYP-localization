@@ -1,4 +1,6 @@
 /// Active attendance session joined with its classroom hardware signature.
+import 'package:attendance_flutter/models/classroom.dart';
+
 class Session {
   final int id;
   final int classroomId;

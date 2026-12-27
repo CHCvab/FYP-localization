@@ -1,7 +1,5 @@
 import 'package:attendance_flutter/screens/admin/register_classroom.dart';
 import 'package:attendance_flutter/screens/student/scan_qr.dart';
-import 'package:attendance_flutter/screens/student/verify_page.dart';
-import 'package:attendance_flutter/services/api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
