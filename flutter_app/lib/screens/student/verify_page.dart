@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:attendance_flutter/models/session.dart';
 import 'package:attendance_flutter/services/api_service.dart';
@@ -20,6 +21,18 @@ class VerifyPage extends StatefulWidget {
   State<VerifyPage> createState() => _VerifyPageState();
 }
 
+/// Haversine distance in meters between two lat/lng points.
+double haversineMeters(double lat1, double lon1, double lat2, double lon2) {
+  const earth = 6371000.0;
+  final dLat = _deg2rad(lat2 - lat1);
+  final dLon = _deg2rad(lon2 - lon1);
+  final a = sin(dLat / 2) * sin(dLat / 2)
+      + cos(_deg2rad(lat1)) * cos(_deg2rad(lat2)) * sin(dLon / 2) * sin(dLon / 2);
+  return earth * 2 * atan2(sqrt(a), sqrt(1 - a));
+}
+
+double _deg2rad(double deg) => deg * pi / 180;
+
 class _VerifyPageState extends State<VerifyPage> {
   final _api = ApiService();
   final _studentCtrl = TextEditingController();
@@ -34,7 +47,15 @@ class _VerifyPageState extends State<VerifyPage> {
   bool _isSuccess = false;
   Session? _session;
   Position? _position;
+  double? _distanceMeters; // distance from classroom center, in meters
   List<int> _rssiSamples = [];
+
+  /// True if current GPS is inside the classroom geofence.
+  bool get _isInsideGeofence {
+    if (_position == null || _session == null) return false;
+    final radius = _session!.classroom.geofenceRadius.toDouble();
+    return _distanceMeters != null && _distanceMeters! <= radius;
+  }
 
   @override
   void initState() {
@@ -70,9 +91,18 @@ class _VerifyPageState extends State<VerifyPage> {
     }
     try {
       final pos = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+      double? distance;
+      if (_session != null && _session!.classroom.latitude != 0.0) {
+        distance = haversineMeters(
+          pos.latitude, pos.longitude,
+          _session!.classroom.latitude, _session!.classroom.longitude,
+        );
+      }
       setState(() {
         _position = pos;
-        _msg = 'GPS: ${pos.latitude.toStringAsFixed(6)}, ${pos.longitude.toStringAsFixed(6)}';
+        _distanceMeters = distance;
+        _msg = 'GPS: ${pos.latitude.toStringAsFixed(6)}, ${pos.longitude.toStringAsFixed(6)}'
+            '${distance != null ? ' — ${distance.toStringAsFixed(1)} m from classroom' : ''}';
       });
     } catch (e) {
       setState(() => _msg = 'GPS failed: $e');
@@ -185,6 +215,99 @@ class _VerifyPageState extends State<VerifyPage> {
     }
   }
 
+  /// Visual: a circle = geofence boundary, a dot = your estimated position.
+  /// Dot is green when inside, red when outside.
+  Widget _locationVisual() {
+    final classroom = _session?.classroom;
+    if (classroom == null || classroom.latitude == 0.0) {
+      return const Card(
+        child: Padding(
+          padding: EdgeInsets.all(16),
+          child: Text('No classroom location registered yet.'),
+        ),
+      );
+    }
+
+    final radius = classroom.geofenceRadius.toDouble();
+    final inside = _isInsideGeofence;
+    final dist = _distanceMeters ?? 0.0;
+
+    // Scale: map distance to a fraction of the max visual radius (capped at 2x geofence).
+    final maxVisual = radius * 2;
+    final fraction = (dist / maxVisual).clamp(0.0, 1.0);
+    // Dot offset from center (in logical pixels), max ~90px.
+    final offset = fraction * 90.0;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Location vs Classroom',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${classroom.classroomName} — ${dist.toStringAsFixed(1)} m away',
+              style: TextStyle(fontSize: 13, color: Colors.grey[700]),
+            ),
+            const SizedBox(height: 8),
+            Stack(
+              alignment: Alignment.center,
+              children: [
+                // Geofence boundary circle.
+                Container(
+                  width: 180,
+                  height: 180,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: inside ? Colors.green : Colors.red,
+                      width: 3,
+                    ),
+                  ),
+                  child: const Center(child: Icon(Icons.location_on, size: 24, color: Colors.grey)),
+                ),
+                // Your estimated position dot.
+                Positioned(
+                  left: 90 - offset / 2,
+                  top: 90 - offset / 2,
+                  child: Container(
+                    width: offset > 0 ? 14 : 10,
+                    height: offset > 0 ? 14 : 10,
+                    decoration: BoxDecoration(
+                      color: inside ? Colors.green : Colors.red,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 4),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              inside ? '✅ Inside geofence' : '❌ Outside geofence',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: inside ? Colors.green : Colors.red,
+                fontSize: 14,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Drag not needed — dot shows your distance from classroom center.',
+              style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -251,6 +374,8 @@ class _VerifyPageState extends State<VerifyPage> {
                 Expanded(child: _textField(_bleMinorCtrl, 'BLE Minor')),
               ],
             ),
+            const SizedBox(height: 12),
+            _locationVisual(),
             const SizedBox(height: 12),
             Row(
               children: [

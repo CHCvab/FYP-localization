@@ -2,18 +2,9 @@
 session_start();
 include "connection.php";
 
-$isApi = strpos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false
-    || isset($_GET['api']);
-
 if(isset($_POST['login'])){
 
     if(!csrf_check($_POST['csrf_token'] ?? '')){
-        if ($isApi) {
-            header("Content-Type: application/json");
-            http_response_code(403);
-            echo json_encode(["success" => false, "error" => "Invalid CSRF token."]);
-            exit();
-        }
         echo "<script>alert('Invalid CSRF token.');</script>";
     } else {
         $userid   = trim($_POST['id']);
@@ -21,12 +12,6 @@ if(isset($_POST['login'])){
         $ip       = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
 
         if(is_login_rate_limited($userid, $ip)){
-            if ($isApi) {
-                header("Content-Type: application/json");
-                http_response_code(429);
-                echo json_encode(["success" => false, "error" => "Too many failed login attempts. Try again later."]);
-                exit();
-            }
             echo "<script>alert('Too many failed login attempts. Try again later.');</script>";
         } else {
             $sql = "
@@ -45,12 +30,6 @@ if(isset($_POST['login'])){
             $stmt = $conn->prepare($sql);
 
             if(!$stmt){
-                if ($isApi) {
-                    header("Content-Type: application/json");
-                    http_response_code(500);
-                    echo json_encode(["success" => false, "error" => "Prepare Failed: " . $conn->error]);
-                    exit();
-                }
                 die("Prepare Failed: " . $conn->error);
             }
 
@@ -75,27 +54,12 @@ if(isset($_POST['login'])){
 
                     if($role == 'student'){
                         $_SESSION['student_id'] = $userid;
-                        if ($isApi) {
-                            header("Content-Type: application/json");
-                            echo json_encode(["success" => true, "role" => "student", "user_id" => $id, "name" => $name, "student_id" => $userid]);
-                            exit();
-                        }
                         header("Location: student.php");
                     }
                     elseif($role == 'lecturer'){
-                        if ($isApi) {
-                            header("Content-Type: application/json");
-                            echo json_encode(["success" => true, "role" => "lecturer", "user_id" => $id, "name" => $name]);
-                            exit();
-                        }
                         header("Location: lecturer.php");
                     }
                     else{
-                        if ($isApi) {
-                            header("Content-Type: application/json");
-                            echo json_encode(["success" => true, "role" => "admin", "user_id" => $id, "name" => $name]);
-                            exit();
-                        }
                         header("Location: admin.php");
                     }
 
@@ -103,34 +67,15 @@ if(isset($_POST['login'])){
 
                 } else {
                     record_failed_login($userid, $ip);
-                    if ($isApi) {
-                        header("Content-Type: application/json");
-                        http_response_code(401);
-                        echo json_encode(["success" => false, "error" => "Invalid User ID or Password"]);
-                        exit();
-                    }
                     echo "<script>alert('Invalid User ID or Password');</script>";
                 }
 
             } else {
                 record_failed_login($userid, $ip);
-                if ($isApi) {
-                    header("Content-Type: application/json");
-                    http_response_code(401);
-                    echo json_encode(["success" => false, "error" => "Invalid User ID or Password"]);
-                    exit();
-                }
                 echo "<script>alert('Invalid User ID or Password');</script>";
             }
         }
     }
-}
-
-if ($isApi) {
-    header("Content-Type: application/json");
-    http_response_code(405);
-    echo json_encode(["success" => false, "error" => "Method not allowed. POST id, password, csrf_token, login=1."]);
-    exit();
 }
 ?>
 
