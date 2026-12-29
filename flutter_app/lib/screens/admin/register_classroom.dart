@@ -624,6 +624,32 @@ class _ZonePainter extends CustomPainter {
       paint,
     );
 
+    // Draw polygon boundary connecting RSSI points in order,
+    // closing the loop from the last point back to the first.
+    if (points.length >= 2) {
+      final path = Path();
+      final first = points.first;
+      final fx = margin + mapX(first['longitude'] as double, inner);
+      final fy = margin + mapY(first['latitude'] as double, inner);
+      path.moveTo(fx, fy);
+      for (final p in points.skip(1)) {
+        final x = margin + mapX(p['longitude'] as double, inner);
+        final y = margin + mapY(p['latitude'] as double, inner);
+        path.lineTo(x, y);
+      }
+      path.close(); // last point → first point
+
+      paint
+        ..color = Colors.blue.withOpacity(0.08)
+        ..style = PaintingStyle.fill;
+      canvas.drawPath(path, paint);
+      paint
+        ..color = Colors.blue
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2;
+      canvas.drawPath(path, paint);
+    }
+
     // Draw each RSSI point.
     for (final p in points) {
       final lat = p['latitude'] as double;
