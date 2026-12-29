@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../main.dart';
+import '../services/api_service.dart';
 
-/// Dummy login for development only — NO server-side verification.
-/// Any User ID/Password combination is accepted. NOT for production use.
+/// Login screen — authenticates against the PHP backend.
+/// Server decides validity and role-based destination.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -15,6 +16,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _idCtrl = TextEditingController();
   final _pwCtrl = TextEditingController();
+  final _api = ApiService();
   bool _loading = false;
 
   Future<void> _login(BuildContext context) async {
@@ -28,18 +30,50 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     setState(() => _loading = true);
 
-    // Dummy login: store locally only, no server call.
-    // SECURITY: Any credentials are accepted. Do not use in production.
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('user_id', id);
-    await prefs.setBool('is_logged_in', true);
+    try {
+      final res = await _api.login(id: id, password: pw);
+      final status = res['statusCode'] as int?;
 
-    if (!mounted) return;
-    setState(() => _loading = false);
+      if (!mounted) return;
+      setState(() => _loading = false);
 
-    if (!mounted) return;
-    // Navigate to student scan (dummy role — server not consulted)
-    Navigator.pushReplacementNamed(context, '/student/scan');
+      if (res['success'] == true) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('user_id', res['user_id'] ?? id);
+        await prefs.setString('user_name', res['name'] ?? '');
+        await prefs.setString('user_role', res['role'] ?? '');
+        await prefs.setBool('is_logged_in', true);
+
+        // Server decides the destination by role.
+        if (!mounted) return;
+        final role = res['role'] as String?;
+        switch (role) {
+          case 'student':
+            Navigator.pushReplacementNamed(context, '/student/scan');
+            break;
+          case 'lecturer':
+            Navigator.pushReplacementNamed(context, '/lecturer');
+            break;
+          case 'admin':
+          default:
+            Navigator.pushReplacementNamed(context, '/admin/register');
+            break;
+        }
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(res['error'] ?? 'Login failed (HTTP $status)'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Login error: $e'), backgroundColor: Colors.red),
+      );
+    }
   }
 
   @override

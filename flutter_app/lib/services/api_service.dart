@@ -47,7 +47,7 @@ class ApiService {
   static String? _extractSessionCookie(http.Response res) {
     final cookies = res.headers['set-cookie'];
     if (cookies == null) return null;
-    final match = RegExp(r'PHPSESSID=[^;]+').firstMatch(cookies.toString());
+    final match = RegExp(r'PHPSESSID=[^;]+').firstMatch(cookies);
     if (match != null) return match.group(0)!;
     return null;
   }
@@ -115,6 +115,23 @@ class ApiService {
       'server': data['server'] == true,
       'database': data['database'] == true,
     };
+  }
+
+  /// Log in via the server. Returns {success, role, user_id, name, error}.
+  /// The server sets the PHPSESSID cookie which is reused for later requests.
+  Future<Map<String, dynamic>> login({
+    required String id,
+    required String password,
+  }) async {
+    await ensureCsrfToken();
+    final res = await postForm('/login.php?api=1', {
+      'id': id,
+      'password': password,
+      'login': '1',
+    });
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    data['statusCode'] = res.statusCode;
+    return data;
   }
 
   /// Get the active OPEN session for a subject (returns classroom signature too).
