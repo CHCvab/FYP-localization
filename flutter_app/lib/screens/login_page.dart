@@ -1,3 +1,4 @@
+import 'package:attendance_flutter/services/api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -13,6 +14,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _idCtrl = TextEditingController();
   final _pwCtrl = TextEditingController();
+  final _api = ApiService();
   bool _loading = false;
 
   Future<void> _login(BuildContext context) async {
@@ -26,16 +28,50 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     setState(() => _loading = true);
 
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('user_id', id);
-    await prefs.setBool('is_logged_in', true);
+    try {
+      final res = await _api.login(id: id, password: pw);
+      final status = res['statusCode'] as int?;
 
-    if (!mounted) return;
-    setState(() => _loading = false);
+      if (!mounted) return;
+      setState(() => _loading = false);
 
-    if (!mounted) return;
-    // Navigate to role picker (mirrors web redirect by role)
-    Navigator.pushReplacementNamed(context, '/login-role');
+      if (res['success'] == true) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('user_id', res['user_id'] ?? id);
+        await prefs.setString('user_name', res['name'] ?? '');
+        await prefs.setString('user_role', res['role'] ?? '');
+        await prefs.setBool('is_logged_in', true);
+
+        // Server decides the destination by role.
+        final role = res['role'] as String?;
+        if (!mounted) return;
+        switch (role) {
+          case 'student':
+            Navigator.pushReplacementNamed(context, '/student/scan');
+            break;
+          case 'lecturer':
+            Navigator.pushReplacementNamed(context, '/lecturer');
+            break;
+          case 'admin':
+          default:
+            Navigator.pushReplacementNamed(context, '/admin/register');
+            break;
+        }
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(res['error'] ?? 'Login failed (HTTP $status)'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Login error: $e'), backgroundColor: Colors.red),
+      );
+    }
   }
 
   @override
@@ -141,15 +177,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                TextButton(
-                  onPressed: () {
-                    Navigator.pushReplacementNamed(context, '/login-role');
-                  },
-                  style: TextButton.styleFrom(
-                    foregroundColor: kPrimaryBlue,
-                  ),
-                  child: const Text('Role Picker'),
-                ),
               ],
             ),
           ),

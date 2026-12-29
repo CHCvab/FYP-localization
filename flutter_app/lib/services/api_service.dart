@@ -106,6 +106,23 @@ class ApiService {
     return Session.fromJson(data as Map<String, dynamic>);
   }
 
+  /// Log in via the server. Returns {success, role, user_id, name, error}.
+  /// The server sets the PHPSESSID cookie which is reused for later requests.
+  Future<Map<String, dynamic>> login({
+    required String id,
+    required String password,
+  }) async {
+    await ensureCsrfToken();
+    final res = await postForm('/login.php?api=1', {
+      'id': id,
+      'password': password,
+      'login': '1',
+    });
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    data['statusCode'] = res.statusCode;
+    return data;
+  }
+
   /// Submit student verification (GPS + Wi-Fi + BLE).
   Future<Map<String, dynamic>> verifyAttendance({
     required String studentId,
