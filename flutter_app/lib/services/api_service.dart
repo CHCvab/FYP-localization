@@ -20,7 +20,7 @@ class ApiService {
   /// The PHP APIs (api_classrooms.php, api_sessions.php) require a valid csrf_token.
   String csrfToken = '';
 
-  ApiService({http.Client? client, String baseUrl = 'http://127.0.0.1/attendance_fyp'})
+  ApiService({http.Client? client, String baseUrl = 'http://192.168.0.216/attendance_fyp'})
       : client = client ?? http.Client(),
         baseUrl = baseUrl;
 
