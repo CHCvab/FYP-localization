@@ -10,8 +10,8 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:wifi_scan/wifi_scan.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Student verification page: captures GPS first, then BLE iBeacon RSSI only
-/// if inside the geofence, then submits to verify_physical.php.
+/// Student verification page: captures GPS, then Wi-Fi BSSID and BLE iBeacon RSSI
+/// only if inside the geofence, then submits to verify_physical.php.
 /// Wi-Fi and BLE scanning are Android-only; iOS falls back to manual entry.
 class VerifyPage extends StatefulWidget {
   final String subjectId;
@@ -49,6 +49,7 @@ class _VerifyPageState extends State<VerifyPage> {
   Position? _position;
   double? _distanceMeters; // distance from classroom center, in meters
   List<int> _rssiSamples = []; // BLE RSSI samples
+  String? _wifiBssid; // scanned Wi-Fi BSSID
 
   /// True if current GPS is inside the classroom geofence.
   bool get _isInsideGeofence {
@@ -60,8 +61,11 @@ class _VerifyPageState extends State<VerifyPage> {
   /// True if BLE RSSI samples have been captured.
   bool get _hasBleSamples => _rssiSamples.isNotEmpty;
 
-  /// True if the student is ready to submit (inside geofence + BLE samples).
-  bool get _canSubmit => _isInsideGeofence && _hasBleSamples;
+  /// True if Wi-Fi BSSID has been captured.
+  bool get _hasWifiBssid => _wifiBssid != null && _wifiBssid!.isNotEmpty;
+
+  /// True if student is ready to submit (inside geofence + at least one of BLE/Wi-Fi scanned).
+  bool get _canSubmit => _isInsideGeofence && (_hasBleSamples || _hasWifiBssid);
 
   @override
   void initState() {
@@ -154,7 +158,48 @@ class _VerifyPageState extends State<VerifyPage> {
     }
   }
 
-  /// Step 3: Submit attendance (only if inside geofence + BLE samples).
+  /// Step 3: Scan Wi-Fi BSSID (only enabled if inside geofence).
+  Future<void> _scanWifi() async {
+    if (!_isInsideGeofence) {
+      setState(() => _msg = 'You must be inside the geofence before scanning Wi-Fi.');
+      return;
+    }
+    if (!Platform.isAndroid) {
+      setState(() => _msg = 'Wi-Fi scanning is Android-only in this build.');
+      return;
+    }
+    try {
+      final status = await Permission.location.request();
+      if (!status.isGranted) {
+        setState(() => _msg = 'Location permission required for Wi-Fi scan.');
+        return;
+      }
+      final scanError = await WiFiScan.instance.startScan();
+      if (scanError != null) {
+        setState(() => _msg = 'Wi-Fi start scan failed: $scanError');
+        return;
+      }
+      final result = await WiFiScan.instance.getScannedResults();
+      if (result.hasError) {
+        setState(() => _msg = 'Wi-Fi get results failed: ${result.error}');
+        return;
+      }
+      final accessPoints = result.value;
+      if (accessPoints == null || accessPoints.isEmpty) {
+        setState(() => _msg = 'No Wi-Fi networks found.');
+        return;
+      }
+      accessPoints.sort((a, b) => b.level.compareTo(a.level));
+      final bssid = accessPoints.first.bssid;
+      _wifiBssid = bssid;
+      _wifiBssidCtrl.text = bssid;
+      setState(() => _msg = '✅ Wi-Fi BSSID captured: $bssid');
+    } catch (e) {
+      setState(() => _msg = 'Wi-Fi scan failed: $e');
+    }
+  }
+
+  /// Step 4: Submit attendance (only if inside geofence + at least one of BLE/Wi-Fi scanned).
   Future<void> _verify() async {
     if (_studentCtrl.text.trim().isEmpty) {
       setState(() => _msg = 'Enter your Student ID.');
@@ -172,8 +217,8 @@ class _VerifyPageState extends State<VerifyPage> {
       setState(() => _msg = 'Session is not open.');
       return;
     }
-    if (!_hasBleSamples) {
-      setState(() => _msg = 'Scan BLE RSSI first.');
+    if (!_hasBleSamples && !_hasWifiBssid) {
+      setState(() => _msg = 'Scan BLE RSSI or Wi-Fi BSSID first.');
       return;
     }
 
@@ -192,7 +237,7 @@ class _VerifyPageState extends State<VerifyPage> {
         bleUuid: _bleUuidCtrl.text.trim().isEmpty ? null : _bleUuidCtrl.text.trim(),
         bleMajor: _bleMajorCtrl.text.trim().isEmpty ? null : _bleMajorCtrl.text.trim(),
         bleMinor: _bleMinorCtrl.text.trim().isEmpty ? null : _bleMinorCtrl.text.trim(),
-        rssiSamples: _rssiSamples,
+        rssiSamples: _rssiSamples.isNotEmpty ? _rssiSamples : null,
       );
 
       setState(() {
@@ -244,9 +289,9 @@ class _VerifyPageState extends State<VerifyPage> {
               builder: (context, constraints) {
                 final size = constraints.maxWidth.clamp(120.0, 260.0);
                 final center = size / 2;
-                final dist = _distanceMeters ?? 0.0;
+                final distVal = _distanceMeters ?? 0.0;
                 final maxVisual = radius * 2;
-                final fraction = (dist / maxVisual).clamp(0.0, 1.0);
+                final fraction = (distVal / maxVisual).clamp(0.0, 1.0);
                 final offset = fraction * 90.0;
                 return Stack(
                   alignment: Alignment.center,
@@ -264,8 +309,8 @@ class _VerifyPageState extends State<VerifyPage> {
                       child: const Center(child: Icon(Icons.location_on, size: 24, color: Colors.grey)),
                     ),
                     Positioned(
-                      left: center - (offset / 2),
-                      top: center - (offset / 2),
+                      left: center - offset / 2,
+                      top: center - offset / 2,
                       child: Container(
                         width: offset > 0 ? 14 : 10,
                         height: offset > 0 ? 14 : 10,
@@ -337,7 +382,27 @@ class _VerifyPageState extends State<VerifyPage> {
             const SizedBox(height: 8),
             _locationVisual(),
             const SizedBox(height: 16),
-            const Text('BLE iBeacon Verification', style: TextStyle(fontWeight: FontWeight.bold)),
+            const Text('Wi-Fi BSSID (scan when inside geofence)', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: (!_isInsideGeofence || _loading) ? null : _scanWifi,
+                    icon: const Icon(Icons.wifi),
+                    label: Text(_isInsideGeofence ? 'Scan Wi-Fi BSSID' : 'Inside geofence first'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (_wifiBssid != null && _wifiBssid!.isNotEmpty)
+              Text(
+                'Wi-Fi BSSID: $_wifiBssid',
+                style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+              ),
+            const SizedBox(height: 16),
+            const Text('BLE iBeacon RSSI (scan when inside geofence)', style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -353,7 +418,7 @@ class _VerifyPageState extends State<VerifyPage> {
             const SizedBox(height: 8),
             if (_rssiSamples.isNotEmpty)
               Text(
-                'RSSI samples: ${_rssiSamples.length}',
+                'BLE RSSI samples: ${_rssiSamples.length}',
                 style: TextStyle(fontSize: 12, color: Colors.grey[700]),
               ),
             const SizedBox(height: 16),
@@ -373,7 +438,7 @@ class _VerifyPageState extends State<VerifyPage> {
               Text(_msg, style: TextStyle(color: _isSuccess ? Colors.green : Colors.red)),
             const SizedBox(height: 20),
             const Text(
-              'Steps: 1) Capture GPS → 2) Scan BLE (only if inside geofence) → 3) Submit',
+              'Steps: 1) Capture GPS → 2) Scan Wi-Fi BSSID (optional) → 3) Scan BLE RSSI (optional) → 4) Submit',
               style: TextStyle(fontSize: 12, color: Colors.grey),
             ),
           ],
