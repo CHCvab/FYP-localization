@@ -254,39 +254,45 @@ class _VerifyPageState extends State<VerifyPage> {
               style: TextStyle(fontSize: 13, color: Colors.grey[700]),
             ),
             const SizedBox(height: 8),
-            Stack(
-              alignment: Alignment.center,
-              children: [
-                // Geofence boundary circle.
-                Container(
-                  width: 180,
-                  height: 180,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: inside ? Colors.green : Colors.red,
-                      width: 3,
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final size = constraints.maxWidth.clamp(120.0, 260.0);
+                final center = size / 2;
+                return Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // Geofence boundary circle.
+                    Container(
+                      width: size,
+                      height: size,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: inside ? Colors.green : Colors.red,
+                          width: 3,
+                        ),
+                      ),
+                      child: const Center(child: Icon(Icons.location_on, size: 24, color: Colors.grey)),
                     ),
-                  ),
-                  child: const Center(child: Icon(Icons.location_on, size: 24, color: Colors.grey)),
-                ),
-                // Your estimated position dot.
-                Positioned(
-                  left: 90 - offset / 2,
-                  top: 90 - offset / 2,
-                  child: Container(
-                    width: offset > 0 ? 14 : 10,
-                    height: offset > 0 ? 14 : 10,
-                    decoration: BoxDecoration(
-                      color: inside ? Colors.green : Colors.red,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 4),
-                      ],
+                    // Your estimated position dot.
+                    Positioned(
+                      left: center - offset / 2,
+                      top: center - offset / 2,
+                      child: Container(
+                        width: offset > 0 ? 14 : 10,
+                        height: offset > 0 ? 14 : 10,
+                        decoration: BoxDecoration(
+                          color: inside ? Colors.green : Colors.red,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 4),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ],
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 8),
             Text(

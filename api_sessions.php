@@ -46,6 +46,12 @@ if ($method === 'POST' && in_array($action, ['open', 'close'], true)) {
 }
 
 if ($method === 'GET' && $action === 'active') {
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    if (!isset($_SESSION['role']) || !in_array($_SESSION['role'], ['lecturer', 'admin', 'student'], true)) {
+        jsonResp(['error' => 'Unauthorized.'], 403);
+    }
     $subject_id = $_GET['subject_id'] ?? '';
     $res = db_select(
         "SELECT s.id AS session_id, s.classroom_id, s.subject_id, s.session_status, s.started_at, s.lecturer_id,

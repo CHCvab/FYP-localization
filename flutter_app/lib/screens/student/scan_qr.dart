@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:attendance_flutter/screens/admin/register_classroom.dart';
@@ -17,17 +18,19 @@ class ScanQrScreen extends StatefulWidget {
 
 class _ScanQrScreenState extends State<ScanQrScreen> {
   late MobileScannerController _controller;
+  StreamSubscription<BarcodeCapture>? _barcodeSubscription;
   bool _scanning = true;
 
   @override
   void initState() {
     super.initState();
     _controller = MobileScannerController();
-    _controller.barcodes.listen(_onDetect);
+    _barcodeSubscription = _controller.barcodes.listen(_onDetect);
   }
 
   @override
   void dispose() {
+    _barcodeSubscription?.cancel();
     _controller.dispose();
     super.dispose();
   }

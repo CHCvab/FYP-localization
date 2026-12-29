@@ -14,13 +14,15 @@ class ApiService {
   /// Base URL of the PHP backend.
   /// Change this to your LAN IP or public host when testing on a real device.
   /// Android emulator: http://10.0.2.2/attendance_fyp/
-  String baseUrl = 'http://127.0.0.1/attendance_fyp';
+  final String baseUrl;
 
   /// CSRF token obtained from the PHP session (e.g. after logging in via web view).
   /// The PHP APIs (api_classrooms.php, api_sessions.php) require a valid csrf_token.
   String csrfToken = '';
 
-  ApiService({http.Client? client}) : client = client ?? http.Client();
+  ApiService({http.Client? client, String baseUrl = 'http://127.0.0.1/attendance_fyp'})
+      : client = client ?? http.Client(),
+        baseUrl = baseUrl;
 
   /// Fetch a fresh CSRF token from the PHP backend and keep the PHPSESSID cookie
   /// so subsequent requests resume the same server session.
@@ -29,10 +31,7 @@ class ApiService {
     if (res.statusCode == 200) {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       csrfToken = data['csrf_token'] as String? ?? '';
-      final setCookie = res.headers['set-cookie'];
-      if (setCookie != null && setCookie.isNotEmpty) {
-        _sessionCookie = setCookie.split(';').first;
-      }
+      _sessionCookie = _extractSessionCookie(res);
     }
   }
 
@@ -42,6 +41,15 @@ class ApiService {
       headers['Cookie'] = _sessionCookie!;
     }
     return headers;
+  }
+
+  /// Extract PHPSESSID from all Set-Cookie headers.
+  static String? _extractSessionCookie(http.Response res) {
+    final cookies = res.headers['set-cookie'];
+    if (cookies == null) return null;
+    final match = RegExp(r'PHPSESSID=[^;]+').firstMatch(cookies.toString());
+    if (match != null) return match.group(0)!;
+    return null;
   }
 
   /// POST form-encoded data to a PHP endpoint.

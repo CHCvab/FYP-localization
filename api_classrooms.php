@@ -16,12 +16,19 @@ function jsonResp($data, $code = 200) {
 
 /* ---- list / read one ---- */
 if ($method === 'GET' && in_array($action, ['list', ''], true)) {
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    if (!isset($_SESSION['role']) || !in_array($_SESSION['role'], ['lecturer', 'admin'], true)) {
+        jsonResp(['error' => 'Unauthorized: lecturer or admin only.'], 403);
+    }
     $classroom_id = $_GET['classroom_id'] ?? null;
     if ($classroom_id !== null) {
         $res = db_select("SELECT * FROM classroom_hardware_signatures WHERE id = ?", [(int)$classroom_id], "i");
         jsonResp($res ? ($res->fetch_assoc() ?: null) : null);
     }
-    $res = db_select("SELECT * FROM classroom_hardware_signatures ORDER BY created_at DESC LIMIT 100");
+    $offset = (int)($_GET['offset'] ?? 0);
+    $res = db_select("SELECT * FROM classroom_hardware_signatures ORDER BY created_at DESC LIMIT 100 OFFSET ?", [$offset], "i");
     jsonResp($res ? $res->fetch_all(MYSQLI_ASSOC) : []);
 }
 

@@ -96,9 +96,13 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
       setState(() => _checks['BLE scan'] = false);
     } else {
       try {
+        final results = <ScanResult>[];
+        final sub = FlutterBluePlus.scanResults.listen((r) => results.addAll(r));
         await FlutterBluePlus.startScan(timeout: const Duration(seconds: 2));
+        await Future.delayed(const Duration(seconds: 2));
+        await sub.cancel();
         await FlutterBluePlus.stopScan();
-        setState(() => _checks['BLE scan'] = true);
+        setState(() => _checks['BLE scan'] = results.isNotEmpty);
       } catch (e) {
         setState(() => _checks['BLE scan'] = false);
       }
