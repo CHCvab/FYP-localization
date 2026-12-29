@@ -60,7 +60,33 @@ if ($method === 'POST' && $action === 'create') {
          rssi_threshold = VALUES(rssi_threshold)",
         $vals, "ssddissssii"
     );
-    jsonResp(['ok' => $res['ok'], 'id' => $res['insert_id']]);
+    if (!$res['ok']) {
+        jsonResp(['error' => 'insert failed'], 500);
+    }
+    $classroomId = $res['insert_id'];
+
+    /* Store multiple RSSI points recorded during registration to map coverage. */
+    $rssiPoints = json_decode($p['rssi_points'] ?? '[]', true);
+    if (is_array($rssiPoints)) {
+        foreach ($rssiPoints as $point) {
+            db_exec(
+                "INSERT INTO classroom_rssi_points
+                 (classroom_id, rssi, source_type, source_id, latitude, longitude)
+                 VALUES (?, ?, ?, ?, ?, ?)",
+                [
+                    $classroomId,
+                    (int)($point['rssi'] ?? 0),
+                    $point['source_type'] ?? 'ble',
+                    $point['source_id'] ?? null,
+                    (float)($point['latitude'] ?? 0),
+                    (float)($point['longitude'] ?? 0),
+                ],
+                "isisdd"
+            );
+        }
+    }
+
+    jsonResp(['ok' => true, 'id' => $classroomId]);
 }
 
 /* ---- update ---- */

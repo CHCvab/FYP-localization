@@ -57,6 +57,29 @@ try {
     if (!$res['ok']) {
         throw new Exception("insert failed: " . $conn->error);
     }
+    $classroomId = $res['insert_id'];
+
+    /* Store multiple RSSI points recorded during registration to map coverage. */
+    $rssiPoints = json_decode($_POST['rssi_points'] ?? '[]', true);
+    if (is_array($rssiPoints)) {
+        foreach ($rssiPoints as $point) {
+            db_exec(
+                "INSERT INTO classroom_rssi_points
+                 (classroom_id, rssi, source_type, source_id, latitude, longitude)
+                 VALUES (?, ?, ?, ?, ?, ?)",
+                [
+                    $classroomId,
+                    (int)($point['rssi'] ?? 0),
+                    $point['source_type'] ?? 'ble',
+                    $point['source_id'] ?? null,
+                    (float)($point['latitude'] ?? 0),
+                    (float)($point['longitude'] ?? 0),
+                ],
+                "isisdd"
+            );
+        }
+    }
+
     $conn->commit();
 } catch (Throwable $e) {
     $conn->rollback();

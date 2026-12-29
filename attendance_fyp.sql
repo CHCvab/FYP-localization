@@ -174,6 +174,38 @@ ALTER TABLE `classroom_hardware_signatures`
   ADD UNIQUE KEY `classroom_code` (`classroom_code`);
 
 --
+-- Table structure for table `classroom_rssi_points`
+-- Multiple RSSI readings recorded during classroom registration to map
+-- the effective coverage range / box of the classroom hardware.
+
+CREATE TABLE `classroom_rssi_points` (
+  `id` int(11) NOT NULL,
+  `classroom_id` int(11) NOT NULL,
+  `rssi` int(11) DEFAULT NULL,
+  `source_type` enum('wifi','ble') DEFAULT NULL,
+  `source_id` varchar(100) DEFAULT NULL,
+  `latitude` double DEFAULT NULL,
+  `longitude` double DEFAULT NULL,
+  `recorded_at` timestamp NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Indexes for table `classroom_rssi_points`
+
+ALTER TABLE `classroom_rssi_points`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `classroom_id` (`classroom_id`);
+
+-- AUTO_INCREMENT for dumped tables
+
+ALTER TABLE `classroom_rssi_points`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+-- Constraints for dumped tables
+
+ALTER TABLE `classroom_rssi_points`
+  ADD CONSTRAINT `classroom_rssi_points_ibfk_1` FOREIGN KEY (`classroom_id`) REFERENCES `classroom_hardware_signatures` (`id`) ON DELETE CASCADE;
+
+
 -- Indexes for table `attendance_sessions`
 --
 

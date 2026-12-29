@@ -33,6 +33,13 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
   final _rssiCtrl = TextEditingController(text: '-70');
   final _txCtrl = TextEditingController(text: '-59');
 
+  // Multiple RSSI points recorded during registration to map coverage range.
+  final List<Map<String, dynamic>> _rssiPoints = [];
+
+  String _rssiSourceType = 'ble';
+  final _rssiSourceCtrl = TextEditingController();
+  final _rssiValueCtrl = TextEditingController(text: '-70');
+
   bool _loading = false;
   String _msg = '';
   Position? _position;
@@ -128,6 +135,8 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
     _bleMinorCtrl.dispose();
     _rssiCtrl.dispose();
     _txCtrl.dispose();
+    _rssiSourceCtrl.dispose();
+    _rssiValueCtrl.dispose();
     super.dispose();
   }
 
@@ -185,6 +194,34 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
     }
   }
 
+  void _addRssiPoint() {
+    final rssi = int.tryParse(_rssiValueCtrl.text) ?? 0;
+    final sourceId = _rssiSourceCtrl.text.trim();
+    if (sourceId.isEmpty) {
+      setState(() => _msg = 'Enter a source ID (BSSID or UUID) for the RSSI point.');
+      return;
+    }
+    setState(() {
+      _rssiPoints.add({
+        'source_type': _rssiSourceType,
+        'source_id': sourceId,
+        'rssi': rssi,
+        'latitude': _position?.latitude ?? 0,
+        'longitude': _position?.longitude ?? 0,
+      });
+      _rssiSourceCtrl.clear();
+      _rssiValueCtrl.text = '-70';
+      _msg = 'RSSI point added (${_rssiPoints.length} total).';
+    });
+  }
+
+  void _removeRssiPoint(int index) {
+    setState(() {
+      _rssiPoints.removeAt(index);
+      _msg = 'RSSI point removed (${_rssiPoints.length} total).';
+    });
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     if (_position == null) {
@@ -209,6 +246,7 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
         bleMinor: _bleMinorCtrl.text.trim().isEmpty ? null : _bleMinorCtrl.text.trim(),
         rssiThreshold: int.tryParse(_rssiCtrl.text),
         txPower: int.tryParse(_txCtrl.text),
+        rssiPoints: _rssiPoints,
       );
 
       setState(() {
@@ -299,6 +337,74 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
                   Expanded(child: _textField(_bleMinorCtrl, 'BLE Minor')),
                 ],
               ),
+              const SizedBox(height: 16),
+              const Text('RSSI coverage points (map effective range)', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: DropdownButtonFormField<String>(
+                      value: _rssiSourceType,
+                      items: const [
+                        DropdownMenuItem(value: 'ble', child: Text('BLE')),
+                        DropdownMenuItem(value: 'wifi', child: Text('Wi-Fi')),
+                      ],
+                      onChanged: (v) => setState(() => _rssiSourceType = v ?? 'ble'),
+                      decoration: const InputDecoration(
+                        labelText: 'Source type',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 3,
+                    child: TextFormField(
+                      controller: _rssiSourceCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Source ID (UUID / BSSID)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _rssiValueCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'RSSI',
+                        border: OutlineInputBorder(),
+                      ),
+                      keyboardType: TextInputType.number,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton.icon(
+                    onPressed: _addRssiPoint,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add'),
+                  ),
+                ],
+              ),
+              if (_rssiPoints.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                ..._rssiPoints.asMap().entries.map((entry) {
+                  final i = entry.key;
+                  final p = entry.value;
+                  return Card(
+                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    child: ListTile(
+                      title: Text('${p['source_type'].toString().toUpperCase()}: ${p['source_id']}'),
+                      subtitle: Text('RSSI ${p['rssi']} dBm @ ${p['latitude'].toStringAsFixed(4)}, ${p['longitude'].toStringAsFixed(4)}'),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete, color: Colors.red),
+                        onPressed: () => _removeRssiPoint(i),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ],
               const SizedBox(height: 8),
               Row(
                 children: [

@@ -73,6 +73,7 @@ class ApiService {
     String? bleMinor,
     int? txPower,
     int? rssiThreshold,
+    List<Map<String, dynamic>>? rssiPoints,
   }) async {
     await ensureCsrfToken();
     final res = await postForm('/api_classrooms.php?action=create', {
@@ -86,6 +87,7 @@ class ApiService {
       if (bleMinor != null) 'ble_minor': bleMinor,
       if (txPower != null) 'tx_power': txPower.toString(),
       if (rssiThreshold != null) 'rssi_threshold': rssiThreshold.toString(),
+      if (rssiPoints != null) 'rssi_points': jsonEncode(rssiPoints),
     });
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
