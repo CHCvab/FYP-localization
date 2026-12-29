@@ -39,6 +39,9 @@ if (!$enrolled || $enrolled->num_rows === 0) {
    TIMETABLE TIME WINDOW
    ========================= */
 $today = date("Y-m-d");
+if (!is_numeric($lat) || !is_numeric($lng)) {
+    exit("Invalid location coordinates.");
+}
 $res = db_select(
     "SELECT start_time, end_time FROM timetable WHERE subject_id = ? AND class_date = ? LIMIT 1",
     [$subject_id, $today], "ss"

@@ -1,7 +1,17 @@
 <?php
 /* Health check endpoint for the Flutter admin app.
-   Reports server and database status as JSON. */
+   Reports server and database status as JSON. Requires authentication. */
 include "connection.php";
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+if (!isset($_SESSION['role']) || !in_array($_SESSION['role'], ['lecturer', 'admin', 'student'], true)) {
+    header("Content-Type: application/json");
+    http_response_code(403);
+    echo json_encode(["error" => "Unauthorized."]);
+    exit();
+}
 
 header("Content-Type: application/json");
 

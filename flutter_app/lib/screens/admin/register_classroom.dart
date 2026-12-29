@@ -613,7 +613,7 @@ class _ZonePainter extends CustomPainter {
 
     // Draw bounding box = the coverage zone.
     paint
-      ..color = Colors.blue.withOpacity(0.15)
+      ..color = Colors.blue.withValues(alpha: 0.15)
       ..style = PaintingStyle.fill;
     canvas.drawRect(
       Rect.fromLTWH(margin, margin, inner, inner),
@@ -644,7 +644,7 @@ class _ZonePainter extends CustomPainter {
       path.close(); // last point → first point
 
       paint
-        ..color = Colors.blue.withOpacity(0.08)
+        ..color = Colors.blue.withValues(alpha: 0.08)
         ..style = PaintingStyle.fill;
       canvas.drawPath(path, paint);
       paint
