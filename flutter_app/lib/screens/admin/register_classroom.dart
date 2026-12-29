@@ -40,6 +40,8 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
   final _rssiSourceCtrl = TextEditingController();
   final _rssiValueCtrl = TextEditingController(text: '-70');
 
+  int? _registeredId; // set when classroom save succeeds
+
   bool _loading = false;
   String _msg = '';
   Position? _position;
@@ -222,6 +224,80 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
     });
   }
 
+  /// Visual coverage zone: plots all recorded RSSI points on a canvas,
+  /// draws a bounding box around them (the effective zone), and color-codes
+  /// each point by signal strength (green = strong, red = weak).
+  Widget _zoneVisual() {
+    if (_registeredId == null || _rssiPoints.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final points = _rssiPoints
+        .where((p) => (p['latitude'] as num) != 0 || (p['longitude'] as num) != 0)
+        .toList();
+    if (points.isEmpty) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text('No geo-tagged RSSI points to map.'),
+        ),
+      );
+    }
+
+    final lats = points.map((p) => p['latitude'] as double).toList();
+    final lngs = points.map((p) => p['longitude'] as double).toList();
+    final minLat = lats.reduce((a, b) => a < b ? a : b);
+    final maxLat = lats.reduce((a, b) => a > b ? a : b);
+    final minLng = lngs.reduce((a, b) => a < b ? a : b);
+    final maxLng = lngs.reduce((a, b) => a > b ? a : b);
+    final centerLat = (minLat + maxLat) / 2;
+    final centerLng = (minLng + maxLng) / 2;
+
+    final rssis = points.map((p) => p['rssi'] as int).toList();
+    final minRssi = rssis.reduce((a, b) => a < b ? a : b);
+    final maxRssi = rssis.reduce((a, b) => a > b ? a : b);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Coverage Zone — Classroom $_registeredId',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: 220,
+              height: 220,
+              child: CustomPaint(
+                painter: _ZonePainter(
+                  points: points,
+                  minLat: minLat,
+                  maxLat: maxLat,
+                  minLng: minLng,
+                  maxLng: maxLng,
+                  centerLat: centerLat,
+                  centerLng: centerLng,
+                  minRssi: minRssi,
+                  maxRssi: maxRssi,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${points.length} point(s) • RSSI $minRssi to $maxRssi dBm '
+              '• Center: ${centerLat.toStringAsFixed(4)}, ${centerLng.toStringAsFixed(4)}',
+              style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     if (_position == null) {
@@ -252,7 +328,8 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
       setState(() {
         _loading = false;
         if (res['ok'] == true) {
-          _msg = 'Classroom registered (id: ${res['id']}).';
+          _registeredId = res['id'] as int?;
+          _msg = 'Classroom registered (id: ${_registeredId}). Coverage zone below.';
         } else {
           _msg = 'Failed: ${res['error'] ?? res.toString()}';
         }
@@ -417,6 +494,8 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
               if (_msg.isNotEmpty)
                 Text(_msg, style: TextStyle(color: _msg.startsWith('✓') || _msg.contains('registered') ? Colors.green : Colors.red)),
               const SizedBox(height: 12),
+              _zoneVisual(),
+              const SizedBox(height: 12),
               const Text('System checks', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               const SizedBox(height: 8),
               ..._checks.entries.map((e) => _checkItem(e.key, e.value)),
@@ -480,4 +559,116 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
       ),
     );
   }
+}
+
+/// Paint the coverage zone: bounding box + color-coded RSSI points.
+class _ZonePainter extends CustomPainter {
+  final List<Map<String, dynamic>> points;
+  final double minLat, maxLat, minLng, maxLng;
+  final double centerLat, centerLng;
+  final int minRssi, maxRssi;
+
+  _ZonePainter({
+    required this.points,
+    required this.minLat,
+    required this.maxLat,
+    required this.minLng,
+    required this.maxLng,
+    required this.centerLat,
+    required this.centerLng,
+    required this.minRssi,
+    required this.maxRssi,
+  });
+
+  // Map a latitude to canvas Y (0 = top).
+  double mapY(double lat, double size) {
+    final span = maxLat - minLat;
+    final f = span == 0 ? 0.5 : (maxLat - lat) / span;
+    return f * size;
+  }
+
+  // Map a longitude to canvas X.
+  double mapX(double lng, double size) {
+    final span = maxLng - minLng;
+    final f = span == 0 ? 0.5 : (lng - minLng) / span;
+    return f * size;
+  }
+
+  // RSSI color: strong (closer to 0 / less negative) = green, weak = red.
+  Color rssiColor(int rssi) {
+    final span = maxRssi - minRssi;
+    final f = span == 0 ? 0.5 : (rssi - minRssi) / span;
+    return Color.lerp(Colors.red, Colors.green, f.clamp(0.0, 1.0))!;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint();
+    final margin = 24.0;
+    final inner = size.width - margin * 2;
+
+    // Draw bounding box = the coverage zone.
+    paint
+      ..color = Colors.blue.withOpacity(0.15)
+      ..style = PaintingStyle.fill;
+    canvas.drawRect(
+      Rect.fromLTWH(margin, margin, inner, inner),
+      paint,
+    );
+    paint
+      ..color = Colors.blue
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3;
+    canvas.drawRect(
+      Rect.fromLTWH(margin, margin, inner, inner),
+      paint,
+    );
+
+    // Draw each RSSI point.
+    for (final p in points) {
+      final lat = p['latitude'] as double;
+      final lng = p['longitude'] as double;
+      final rssi = p['rssi'] as int;
+      final x = margin + mapX(lng, inner);
+      final y = margin + mapY(lat, inner);
+      paint
+        ..color = rssiColor(rssi)
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(Offset(x, y), 6, paint);
+      paint
+        ..color = Colors.black
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1;
+      canvas.drawCircle(Offset(x, y), 6, paint);
+    }
+
+    // Draw center point as a crosshair.
+    final cx = margin + mapX(centerLng, inner);
+    final cy = margin + mapY(centerLat, inner);
+    paint
+      ..color = Colors.black
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    canvas.drawLine(Offset(cx - 8, cy), Offset(cx + 8, cy), paint);
+    canvas.drawLine(Offset(cx, cy - 8), Offset(cx, cy + 8), paint);
+
+    // Zone label inside the box.
+    final textPainter = TextPainter(
+      text: const TextSpan(
+        text: 'Coverage Zone',
+        style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold, fontSize: 14),
+      ),
+      textDirection: TextDirection.ltr,
+    );
+    textPainter.layout();
+    textPainter.paint(canvas, Offset(margin + 4, margin + 4));
+  }
+
+  @override
+  bool shouldRepaint(covariant _ZonePainter old) =>
+      old.points != points ||
+      old.minLat != minLat ||
+      old.maxLat != maxLat ||
+      old.minLng != minLng ||
+      old.maxLng != maxLng;
 }
