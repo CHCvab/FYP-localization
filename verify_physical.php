@@ -47,7 +47,7 @@ if (!$res || $res->num_rows === 0) {
     exit("No timetable found for today.");
 }
 $time_row = $res->fetch_assoc();
-$now   = strtotime($today . " H:i:s");
+$now   = time();
 $start = strtotime($today . " " . $time_row['start_time']);
 $end   = strtotime($today . " " . $time_row['end_time']);
 if ($now < $start || $now > $end) {
@@ -170,17 +170,17 @@ try {
         "INSERT INTO attendance
          (student_id, subject_id, attend_date, attend_time, status, mode, session_id,
           gps_distance, wifi_match, ble_match, raw_rssi, filtered_rssi, spoof_status, face_accuracy)
-         VALUES (?, ?, CURDATE(), ?, 'Present', 'Physical', ?, ?, ?, ?, ?, ?, ?, NULL)"
+         VALUES (?, ?, ?, ?, 'Present', 'Physical', ?, ?, ?, ?, ?, ?, ?, NULL)"
     );
     if ($stmt === false) {
         throw new Exception("prepare failed: " . $conn->error);
     }
     $current_time = date("H:i:s");
-    $stmt->bind_param("sssidiiids",
-        // s: student_id, s: subject_id, s: current_time, i: session_id,
+    $stmt->bind_param("ssssidiiids",
+        // s: student_id, s: subject_id, s: attend_date, s: attend_time, i: session_id,
         // d: gps_distance, i: wifi_match, i: ble_match, i: raw_rssi,
         // d: filtered_rssi, s: spoof_status
-        $student_id, $subject_id, $current_time, $session_id,
+        $student_id, $subject_id, $today, $current_time, $session_id,
         $gps_distance, $wifi_match, $ble_match, $raw_rssi, $filtered_rssi, $spoof_status
     );
     if (!$stmt->execute()) {
