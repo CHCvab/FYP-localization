@@ -28,7 +28,10 @@ if ($method === 'GET' && in_array($action, ['list', ''], true)) {
         jsonResp($res ? ($res->fetch_assoc() ?: null) : null);
     }
     $offset = (int)($_GET['offset'] ?? 0);
-    $res = db_select("SELECT * FROM classroom_hardware_signatures ORDER BY created_at DESC LIMIT 100 OFFSET ?", [$offset], "i");
+    $limit  = (int)($_GET['limit'] ?? 100);
+    if ($limit < 1)  $limit = 1;
+    if ($limit > 500) $limit = 500;
+    $res = db_select("SELECT * FROM classroom_hardware_signatures ORDER BY created_at DESC LIMIT ? OFFSET ?", [$limit, $offset], "ii");
     jsonResp($res ? $res->fetch_all(MYSQLI_ASSOC) : []);
 }
 

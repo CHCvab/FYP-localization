@@ -3,6 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../main.dart';
 
+/// Dummy login for development only — NO server-side verification.
+/// Any User ID/Password combination is accepted. NOT for production use.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -27,6 +29,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _loading = true);
 
     // Dummy login: store locally only, no server call.
+    // SECURITY: Any credentials are accepted. Do not use in production.
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('user_id', id);
     await prefs.setBool('is_logged_in', true);
