@@ -82,7 +82,11 @@ function csrf_check($token = null) {
    5 failures per 15 min per username+IP, stored in failed_logins.json
    ========================= */
 function failedLoginsPath() {
-    return __DIR__ . '/../data/failed_logins.json';
+    $dir = __DIR__ . '/../data';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    return $dir . '/failed_logins.json';
 }
 
 function _failedLoginsLock() {

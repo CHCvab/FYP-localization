@@ -23,9 +23,9 @@ if ($method === 'POST' && in_array($action, ['open', 'close'], true)) {
     csrf_check($p['csrf_token'] ?? $_POST['csrf_token'] ?? '') or jsonResp(['error' => 'Invalid CSRF token'], 403);
     $classroom_id = (int)($p['classroom_id'] ?? 0);
     $subject_id   = $p['subject_id'] ?? '';
-    $lecturer_id  = $p['lecturer_id'] ?? null;
+    $lecturer_id  = $_SESSION['id'] ?? null; // Lecturer ID from authenticated session, not request body
     if (!$classroom_id || $subject_id === '' || $lecturer_id === null) {
-        jsonResp(['error' => 'classroom_id, subject_id and lecturer_id required'], 400);
+        jsonResp(['error' => 'classroom_id and subject_id required'], 400);
     }
 
     if ($action === 'open') {

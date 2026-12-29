@@ -130,17 +130,25 @@ if ($has_expected_ble) {
 
 /* =========================
    SPOOF DETERMINATION
-   GPS is the primary geofence, BLE is fine-grained proximity.
-   Wi-Fi BSSID is coarse classroom identification only — not a spoof determinant.
+   GPS is the primary geofence. Wi-Fi BSSID and BLE iBeacon are spoof
+   determinants — if the classroom has a registered hardware signature,
+   the client must match it. Wi-Fi/BLE mismatch rejects the attempt.
    ========================= */
 $spoof_status = 'CLEAN';
 
 if (!$gps_in_radius) {
     $spoof_status = 'ROOM_BOUNDARY_EXCEEDED';
-} elseif ($has_expected_ble && !$ble_match) {
-    $spoof_status = 'ROOM_BOUNDARY_EXCEEDED';
 }
-// Wi-Fi match is recorded for audit only; mismatch does not reject.
+
+// Wi-Fi BSSID: if classroom has an expected BSSID, client must match it
+if ($has_expected_wifi && !$wifi_match) {
+    $spoof_status = 'WIFI_BSSID_MISMATCH';
+}
+
+// BLE iBeacon: if classroom has expected BLE signature, client must match it
+if ($has_expected_ble && !$ble_match) {
+    $spoof_status = 'BLE_MISMATCH';
+}
 
 /* Reject spoofed attempts before any DB write */
 if ($spoof_status !== 'CLEAN') {
