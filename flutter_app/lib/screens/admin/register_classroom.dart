@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:attendance_flutter/services/api_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:wifi_scan/wifi_scan.dart';
@@ -35,6 +36,79 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
   bool _loading = false;
   String _msg = '';
   Position? _position;
+
+  // System check results: null = not run, true = pass, false = fail.
+  final Map<String, bool?> _checks = {
+    'Server': null,
+    'Database': null,
+    'Wi-Fi scan': null,
+    'BLE scan': null,
+    'GPS / Location': null,
+  };
+  bool _checksRunning = false;
+
+  /// Run all system checks and update [_checks].
+  Future<void> _runChecks() async {
+    setState(() {
+      _checksRunning = true;
+      _msg = 'Running system checks...';
+      _checks.updateAll((_, __) => null);
+    });
+
+    // 1. Server + database (via health endpoint).
+    try {
+      final health = await _api.getHealth();
+      setState(() {
+        _checks['Server'] = health['server'] ?? false;
+        _checks['Database'] = health['database'] ?? false;
+      });
+    } catch (e) {
+      setState(() {
+        _checks['Server'] = false;
+        _checks['Database'] = false;
+        _msg = 'Health check failed: $e';
+      });
+    }
+
+    // 2. Wi-Fi scan capability (Android only).
+    if (!Platform.isAndroid) {
+      setState(() => _checks['Wi-Fi scan'] = false);
+    } else {
+      try {
+        final cap = await WiFiScan.instance.hasCapability();
+        setState(() => _checks['Wi-Fi scan'] = cap);
+      } catch (e) {
+        setState(() => _checks['Wi-Fi scan'] = false);
+      }
+    }
+
+    // 3. BLE scan (Android only).
+    if (!Platform.isAndroid) {
+      setState(() => _checks['BLE scan'] = false);
+    } else {
+      try {
+        await FlutterBluePlus.startScan(timeout: const Duration(seconds: 2));
+        await FlutterBluePlus.stopScan();
+        setState(() => _checks['BLE scan'] = true);
+      } catch (e) {
+        setState(() => _checks['BLE scan'] = false);
+      }
+    }
+
+    // 4. GPS / location permission.
+    try {
+      final status = await Permission.location.status;
+      setState(() => _checks['GPS / Location'] = status.isGranted);
+    } catch (e) {
+      setState(() => _checks['GPS / Location'] = false);
+    }
+
+    setState(() {
+      _checksRunning = false;
+      final allPass = _checks.values.every((v) => v == true);
+      _msg = allPass ? '✓ All system checks passed.' : '⚠ Some checks failed.';
+    });
+  }
 
   @override
   void initState() {
@@ -237,6 +311,24 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
               if (_msg.isNotEmpty)
                 Text(_msg, style: TextStyle(color: _msg.startsWith('✓') || _msg.contains('registered') ? Colors.green : Colors.red)),
               const SizedBox(height: 12),
+              const Text('System checks', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const SizedBox(height: 8),
+              ..._checks.entries.map((e) => _checkItem(e.key, e.value)),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _checksRunning ? null : _runChecks,
+                      icon: _checksRunning
+                          ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.check),
+                      label: Text(_checksRunning ? 'Checking...' : 'Run system checks'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               ElevatedButton(
                 onPressed: _loading ? null : _save,
                 child: _loading ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save Classroom'),
@@ -254,6 +346,32 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
     return TextFormField(
       controller: c,
       decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+    );
+  }
+
+  /// One row of the system-check checklist.
+  Widget _checkItem(String label, bool? ok) {
+    final passed = ok == true;
+    final failed = ok == false;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Icon(
+            passed ? Icons.check_circle : (failed ? Icons.cancel : Icons.help_outline),
+            color: passed ? Colors.green : (failed ? Colors.red : Colors.grey),
+            size: 20,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: TextStyle(
+              color: passed ? Colors.green : (failed ? Colors.red : Colors.grey),
+              fontWeight: passed ? FontWeight.bold : FontWeight.normal,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

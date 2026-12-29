@@ -97,6 +97,16 @@ class ApiService {
     return data.map((e) => Classroom.fromJson(e as Map<String, dynamic>)).toList();
   }
 
+  /// Server health: {server: bool, database: bool}.
+  Future<Map<String, bool>> getHealth() async {
+    final res = await getJson('/api_health.php');
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    return {
+      'server': data['server'] == true,
+      'database': data['database'] == true,
+    };
+  }
+
   /// Get the active OPEN session for a subject (returns classroom signature too).
   Future<Session?> getActiveSession(String subjectId) async {
     final res =
