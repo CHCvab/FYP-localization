@@ -10,9 +10,10 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:wifi_scan/wifi_scan.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Student verification page: captures GPS, then Wi-Fi BSSID and BLE iBeacon RSSI
-/// only if inside the geofence, then submits to verify_physical.php.
-/// Wi-Fi and BLE scanning are Android-only; iOS falls back to manual entry.
+/// Student verification page: GPS-first hybrid verification.
+/// Student captures GPS first. If inside geofence, can optionally scan
+/// Wi-Fi BSSID and/or BLE iBeacon RSSI as additional trust factors.
+/// Submit requires GPS + at least one hardware scan (Wi-Fi or BLE).
 class VerifyPage extends StatefulWidget {
   final String subjectId;
   const VerifyPage({super.key, required this.subjectId});
@@ -51,7 +52,7 @@ class _VerifyPageState extends State<VerifyPage> {
   List<int> _rssiSamples = []; // BLE RSSI samples
   String? _wifiBssid; // scanned Wi-Fi BSSID
 
-  /// True if current GPS is inside the classroom geofence.
+  /// True if GPS captured and inside geofence.
   bool get _isInsideGeofence {
     if (_position == null || _session == null) return false;
     final radius = _session!.classroom.geofenceRadius.toDouble();
@@ -64,7 +65,7 @@ class _VerifyPageState extends State<VerifyPage> {
   /// True if Wi-Fi BSSID has been captured.
   bool get _hasWifiBssid => _wifiBssid != null && _wifiBssid!.isNotEmpty;
 
-  /// True if student is ready to submit (inside geofence + at least one of BLE/Wi-Fi scanned).
+  /// True if student can submit: inside geofence + at least one hardware scan.
   bool get _canSubmit => _isInsideGeofence && (_hasBleSamples || _hasWifiBssid);
 
   @override
@@ -116,8 +117,8 @@ class _VerifyPageState extends State<VerifyPage> {
           final inside = _isInsideGeofence;
           final d = distance ?? 0.0;
           _msg = inside
-              ? '✅ GPS captured — ${d.toStringAsFixed(1)} m from classroom (inside geofence)'
-              : '❌ GPS captured — ${d.toStringAsFixed(1)} m from classroom (outside geofence)';
+              ? '✅ GPS: ${d.toStringAsFixed(1)} m from classroom (inside geofence)'
+              : '❌ GPS: ${d.toStringAsFixed(1)} m from classroom (outside geofence)';
         } else {
           _msg = 'GPS captured: ${pos.latitude.toStringAsFixed(6)}, ${pos.longitude.toStringAsFixed(6)}';
         }
@@ -127,45 +128,14 @@ class _VerifyPageState extends State<VerifyPage> {
     }
   }
 
-  /// Step 2: Scan BLE RSSI (only enabled if inside geofence).
-  Future<void> _scanBleRssi() async {
-    if (!_isInsideGeofence) {
-      setState(() => _msg = 'You must be inside the geofence before scanning BLE.');
-      return;
-    }
-    _rssiSamples = [];
-    if (!Platform.isAndroid) {
-      setState(() => _msg = 'BLE scanning is Android-only in this build.');
-      return;
-    }
-    try {
-      FlutterBluePlus.startScan(timeout: const Duration(seconds: 5));
-      final sub = FlutterBluePlus.scanResults.listen((results) {
-        for (final r in results) {
-          _rssiSamples.add(r.rssi);
-        }
-      });
-      await Future.delayed(const Duration(seconds: 5));
-      await sub.cancel();
-      setState(() {
-        _rssiSamplesCtrl.text = _rssiSamples.join(',');
-        _msg = '✅ BLE RSSI captured: ${_rssiSamples.length} sample(s)';
-      });
-    } catch (e) {
-      setState(() => _msg = 'BLE scan failed: $e');
-    } finally {
-      await FlutterBluePlus.stopScan();
-    }
-  }
-
-  /// Step 3: Scan Wi-Fi BSSID (only enabled if inside geofence).
+  /// Step 2: Scan Wi-Fi BSSID (only if inside geofence).
   Future<void> _scanWifi() async {
     if (!_isInsideGeofence) {
       setState(() => _msg = 'You must be inside the geofence before scanning Wi-Fi.');
       return;
     }
     if (!Platform.isAndroid) {
-      setState(() => _msg = 'Wi-Fi scanning is Android-only in this build.');
+      setState(() => _msg = 'Wi-Fi scanning is Android-only.');
       return;
     }
     try {
@@ -199,7 +169,39 @@ class _VerifyPageState extends State<VerifyPage> {
     }
   }
 
-  /// Step 4: Submit attendance (only if inside geofence + at least one of BLE/Wi-Fi scanned).
+  /// Step 3: Scan BLE RSSI (only if inside geofence).
+  Future<void> _scanBleRssi() async {
+    if (!_isInsideGeofence) {
+      setState(() => _msg = 'You must be inside the geofence before scanning BLE.');
+      return;
+    }
+    _rssiSamples = [];
+    if (!Platform.isAndroid) {
+      setState(() => _msg = 'BLE scanning is Android-only.');
+      return;
+    }
+    try {
+      FlutterBluePlus.startScan(timeout: const Duration(seconds: 5));
+      final sub = FlutterBluePlus.scanResults.listen((results) {
+        for (final r in results) {
+          _rssiSamples.add(r.rssi);
+        }
+      });
+      await Future.delayed(const Duration(seconds: 5));
+      await sub.cancel();
+      await FlutterBluePlus.stopScan();
+      setState(() {
+        _rssiSamplesCtrl.text = _rssiSamples.join(',');
+        _msg = '✅ BLE RSSI captured: ${_rssiSamples.length} sample(s)';
+      });
+    } catch (e) {
+      setState(() => _msg = 'BLE scan failed: $e');
+    } finally {
+      await FlutterBluePlus.stopScan();
+    }
+  }
+
+  /// Step 4: Submit attendance (only if inside geofence + at least one hardware scan).
   Future<void> _verify() async {
     if (_studentCtrl.text.trim().isEmpty) {
       setState(() => _msg = 'Enter your Student ID.');
@@ -217,8 +219,8 @@ class _VerifyPageState extends State<VerifyPage> {
       setState(() => _msg = 'Session is not open.');
       return;
     }
-    if (!_hasBleSamples && !_hasWifiBssid) {
-      setState(() => _msg = 'Scan BLE RSSI or Wi-Fi BSSID first.');
+    if (!_canSubmit) {
+      setState(() => _msg = 'Scan Wi-Fi BSSID or BLE RSSI first.');
       return;
     }
 
@@ -338,7 +340,7 @@ class _VerifyPageState extends State<VerifyPage> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Drag not needed — dot shows your distance from classroom center.',
+              'Dot shows your distance from classroom center.',
               style: TextStyle(fontSize: 11, color: Colors.grey),
             ),
           ],
