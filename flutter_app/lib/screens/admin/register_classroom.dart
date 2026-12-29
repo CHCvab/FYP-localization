@@ -97,7 +97,9 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
     } else {
       try {
         final results = <ScanResult>[];
-        final sub = FlutterBluePlus.scanResults.listen((r) => results.addAll(r));
+        final sub = FlutterBluePlus.scanResults.listen((r) {
+          results.addAll(List<ScanResult>.from(r));
+        });
         await FlutterBluePlus.startScan(timeout: const Duration(seconds: 2));
         await Future.delayed(const Duration(seconds: 2));
         await sub.cancel();
