@@ -13,7 +13,8 @@
         "http",
         "mobile_scanner",
         "permission_handler",
-        "shared_preferences"
+        "shared_preferences",
+        "wifi_scan"
       ],
       "devDependencies": [
         "flutter_lints",
@@ -22,7 +23,7 @@
     },
     {
       "name": "flutter_lints",
-      "version": "3.0.2",
+      "version": "3.0.0",
       "dependencies": [
         "lints"
       ]
@@ -47,7 +48,7 @@
     },
     {
       "name": "shared_preferences",
-      "version": "2.5.6",
+      "version": "2.2.2",
       "dependencies": [
         "flutter",
         "shared_preferences_android",
@@ -72,20 +73,22 @@
       ]
     },
     {
-      "name": "flutter_blue_plus",
-      "version": "1.36.8",
+      "name": "wifi_scan",
+      "version": "0.3.0",
       "dependencies": [
-        "flutter",
-        "flutter_blue_plus_android",
-        "flutter_blue_plus_darwin",
-        "flutter_blue_plus_linux",
-        "flutter_blue_plus_platform_interface",
-        "flutter_blue_plus_web"
+        "flutter"
+      ]
+    },
+    {
+      "name": "flutter_blue_plus",
+      "version": "1.25.0",
+      "dependencies": [
+        "flutter"
       ]
     },
     {
       "name": "mobile_scanner",
-      "version": "5.2.3",
+      "version": "5.0.1",
       "dependencies": [
         "flutter",
         "flutter_web_plugins",
@@ -107,12 +110,11 @@
     },
     {
       "name": "http",
-      "version": "1.7.0",
+      "version": "1.1.0",
       "dependencies": [
         "async",
         "http_parser",
-        "meta",
-        "web"
+        "meta"
       ]
     },
     {
@@ -325,51 +327,8 @@
       ]
     },
     {
-      "name": "flutter_blue_plus_web",
-      "version": "7.0.2",
-      "dependencies": [
-        "flutter",
-        "flutter_blue_plus_platform_interface",
-        "flutter_web_plugins",
-        "web"
-      ]
-    },
-    {
-      "name": "flutter_blue_plus_linux",
-      "version": "7.0.3",
-      "dependencies": [
-        "bluez",
-        "flutter",
-        "flutter_blue_plus_platform_interface",
-        "rxdart"
-      ]
-    },
-    {
-      "name": "flutter_blue_plus_darwin",
-      "version": "7.0.3",
-      "dependencies": [
-        "flutter",
-        "flutter_blue_plus_platform_interface"
-      ]
-    },
-    {
-      "name": "flutter_blue_plus_android",
-      "version": "7.0.4",
-      "dependencies": [
-        "flutter",
-        "flutter_blue_plus_platform_interface"
-      ]
-    },
-    {
-      "name": "flutter_blue_plus_platform_interface",
-      "version": "7.0.0",
-      "dependencies": [
-        "flutter"
-      ]
-    },
-    {
       "name": "web",
-      "version": "1.1.2",
+      "version": "0.5.1",
       "dependencies": []
     },
     {
@@ -602,18 +561,6 @@
       ]
     },
     {
-      "name": "rxdart",
-      "version": "0.28.0",
-      "dependencies": []
-    },
-    {
-      "name": "bluez",
-      "version": "0.8.3",
-      "dependencies": [
-        "dbus"
-      ]
-    },
-    {
       "name": "uuid",
       "version": "4.7.0",
       "dependencies": [
@@ -702,16 +649,6 @@
       "dependencies": []
     },
     {
-      "name": "dbus",
-      "version": "0.7.15",
-      "dependencies": [
-        "args",
-        "ffi",
-        "meta",
-        "xml"
-      ]
-    },
-    {
       "name": "fixnum",
       "version": "1.1.1",
       "dependencies": []
@@ -737,23 +674,6 @@
         "ffi",
         "meta",
         "path"
-      ]
-    },
-    {
-      "name": "xml",
-      "version": "7.4.0",
-      "dependencies": [
-        "collection",
-        "meta",
-        "petitparser"
-      ]
-    },
-    {
-      "name": "petitparser",
-      "version": "7.4.0",
-      "dependencies": [
-        "collection",
-        "meta"
       ]
     }
   ],
