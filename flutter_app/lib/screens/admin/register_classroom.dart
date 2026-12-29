@@ -172,6 +172,10 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
       setState(() => _msg = 'Wi-Fi scanning is Android-only.');
       return;
     }
+    if (_position == null) {
+      setState(() => _msg = 'Capture GPS first.');
+      return;
+    }
     try {
       final status = await Permission.location.request();
       if (!status.isGranted) {
@@ -195,8 +199,17 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
       }
       accessPoints.sort((a, b) => b.level.compareTo(a.level));
       final bssid = accessPoints.first.bssid;
+      final rssi = accessPoints.first.level;
       _wifiCtrl.text = bssid;
-      setState(() => _msg = 'Wi-Fi BSSID captured: $bssid');
+      // Add to RSSI points coverage map
+      _rssiPoints.add({
+        'source_type': 'wifi',
+        'source_id': bssid,
+        'rssi': rssi,
+        'latitude': _position!.latitude,
+        'longitude': _position!.longitude,
+      });
+      setState(() => _msg = 'Wi-Fi BSSID captured: $bssid (${rssi} dBm)');
     } catch (e) {
       setState(() => _msg = 'Wi-Fi scan failed: $e');
     }
