@@ -38,16 +38,16 @@ if (!$enrolled || $enrolled->num_rows === 0) {
 /* =========================
    TIMETABLE TIME WINDOW
    ========================= */
+$today = date("Y-m-d");
 $res = db_select(
-    "SELECT start_time, end_time FROM timetable WHERE subject_id = ? AND class_date = CURDATE() LIMIT 1",
-    [$subject_id], "s"
+    "SELECT start_time, end_time FROM timetable WHERE subject_id = ? AND class_date = ? LIMIT 1",
+    [$subject_id, $today], "ss"
 );
 if (!$res || $res->num_rows === 0) {
     exit("No timetable found for today.");
 }
 $time_row = $res->fetch_assoc();
-$today = date("Y-m-d");
-$now   = strtotime(date("Y-m-d H:i:s"));
+$now   = strtotime($today . " H:i:s");
 $start = strtotime($today . " " . $time_row['start_time']);
 $end   = strtotime($today . " " . $time_row['end_time']);
 if ($now < $start || $now > $end) {
@@ -175,6 +175,7 @@ try {
     if ($stmt === false) {
         throw new Exception("prepare failed: " . $conn->error);
     }
+    $current_time = date("H:i:s");
     $stmt->bind_param("sssidiiids",
         // s: student_id, s: subject_id, s: current_time, i: session_id,
         // d: gps_distance, i: wifi_match, i: ble_match, i: raw_rssi,

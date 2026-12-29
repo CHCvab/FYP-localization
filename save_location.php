@@ -2,6 +2,10 @@
 include "connection.php";
 require_once "includes/rf_helpers.php";
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 $subject_id     = $_POST['subject_id'] ?? '';
 $lat            = $_POST['lat'] ?? '';
 $lng            = $_POST['lng'] ?? '';

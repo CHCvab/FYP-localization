@@ -206,7 +206,8 @@ ALTER TABLE `students`
 --
 
 ALTER TABLE `student_subject`
-  ADD PRIMARY KEY (`id`);
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `student_subject_unique` (`student_id`, `subject_id`);
 
 --
 -- Indexes for table `subjects`

@@ -1,9 +1,9 @@
 <?php
-$host = "localhost";
-$user = "root";
-$pass = "";
-$db   = "attendance_fyp";
-$port = 3306;
+$host = getenv('DB_HOST') ?: 'localhost';
+$user = getenv('DB_USER') ?: 'root';
+$pass = getenv('DB_PASS') ?: '';
+$db   = getenv('DB_NAME') ?: 'attendance_fyp';
+$port = getenv('DB_PORT') ?: 3306;
 
 $conn = new mysqli($host, $user, $pass, $db, $port);
 

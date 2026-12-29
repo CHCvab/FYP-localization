@@ -16,11 +16,26 @@ class ScanQrScreen extends StatefulWidget {
 }
 
 class _ScanQrScreenState extends State<ScanQrScreen> {
+  late MobileScannerController _controller;
   bool _scanning = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = MobileScannerController();
+    _controller.barcodes.listen(_onDetect);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   void _onDetect(BarcodeCapture capture) {
     if (!_scanning) return;
-    final code = capture.barcodes.first.rawValue;
+    final barcode = capture.barcodes.first;
+    final code = barcode.rawValue;
     if (code == null || code.isEmpty) return;
 
     setState(() => _scanning = false);
@@ -86,7 +101,7 @@ class _ScanQrScreenState extends State<ScanQrScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Scan QR Code')),
       body: MobileScanner(
-        onDetect: _onDetect,
+        controller: _controller,
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => setState(() => _scanning = true),
