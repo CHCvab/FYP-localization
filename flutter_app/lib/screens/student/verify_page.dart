@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:wifi_scan/wifi_scan.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Student verification page: captures GPS, Wi-Fi BSSID, BLE iBeacon RSSI,
@@ -104,6 +105,41 @@ class _VerifyPageState extends State<VerifyPage> {
     }
   }
 
+  Future<void> _scanWifi() async {
+    if (!Platform.isAndroid) {
+      setState(() => _msg = 'Wi-Fi scanning is Android-only.');
+      return;
+    }
+    try {
+      final status = await Permission.location.request();
+      if (!status.isGranted) {
+        setState(() => _msg = 'Location permission required for Wi-Fi scan.');
+        return;
+      }
+      final scanError = await WiFiScan.instance.startScan();
+      if (scanError != null) {
+        setState(() => _msg = 'Wi-Fi start scan failed: $scanError');
+        return;
+      }
+      final result = await WiFiScan.instance.getScannedResults();
+      if (result.hasError) {
+        setState(() => _msg = 'Wi-Fi get results failed: ${result.error}');
+        return;
+      }
+      final accessPoints = result.value;
+      if (accessPoints == null || accessPoints.isEmpty) {
+        setState(() => _msg = 'No Wi-Fi networks found.');
+        return;
+      }
+      accessPoints.sort((a, b) => b.level.compareTo(a.level));
+      final bssid = accessPoints.first.bssid;
+      _wifiBssidCtrl.text = bssid;
+      setState(() => _msg = 'Wi-Fi BSSID captured: $bssid');
+    } catch (e) {
+      setState(() => _msg = 'Wi-Fi scan failed: $e');
+    }
+  }
+
   Future<void> _verify() async {
     if (_studentCtrl.text.trim().isEmpty) {
       setState(() => _msg = 'Enter your Student ID.');
@@ -192,10 +228,16 @@ class _VerifyPageState extends State<VerifyPage> {
               ),
             ),
             const SizedBox(height: 8),
-            Text('Wi-Fi BSSID (manual entry)', style: TextStyle(fontSize: 12, color: Colors.grey)),
+            Text('Wi-Fi BSSID', style: TextStyle(fontSize: 12, color: Colors.grey)),
             Row(
               children: [
                 Expanded(child: _textField(_wifiBssidCtrl, 'Wi-Fi BSSID')),
+                const SizedBox(width: 8),
+                ElevatedButton.icon(
+                  onPressed: _loading ? null : _scanWifi,
+                  icon: const Icon(Icons.wifi),
+                  label: const Text('Scan'),
+                ),
               ],
             ),
             const SizedBox(height: 8),

@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:attendance_flutter/services/api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:wifi_scan/wifi_scan.dart';
 
 /// Screen: register a classroom's hardware profile (GPS + Wi-Fi BSSID + BLE iBeacon).
 /// Wi-Fi BSSID and BLE iBeacon values are entered manually.
@@ -74,7 +77,38 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
   }
 
   Future<void> _scanWifi() async {
-    setState(() => _msg = 'Wi-Fi BSSID scanning is not available in this build. Enter the BSSID manually.');
+    if (!Platform.isAndroid) {
+      setState(() => _msg = 'Wi-Fi scanning is Android-only.');
+      return;
+    }
+    try {
+      final status = await Permission.location.request();
+      if (!status.isGranted) {
+        setState(() => _msg = 'Location permission required for Wi-Fi scan.');
+        return;
+      }
+      final scanError = await WiFiScan.instance.startScan();
+      if (scanError != null) {
+        setState(() => _msg = 'Wi-Fi start scan failed: $scanError');
+        return;
+      }
+      final result = await WiFiScan.instance.getScannedResults();
+      if (result.hasError) {
+        setState(() => _msg = 'Wi-Fi get results failed: ${result.error}');
+        return;
+      }
+      final accessPoints = result.value;
+      if (accessPoints == null || accessPoints.isEmpty) {
+        setState(() => _msg = 'No Wi-Fi networks found.');
+        return;
+      }
+      accessPoints.sort((a, b) => b.level.compareTo(a.level));
+      final bssid = accessPoints.first.bssid;
+      _wifiCtrl.text = bssid;
+      setState(() => _msg = 'Wi-Fi BSSID captured: $bssid');
+    } catch (e) {
+      setState(() => _msg = 'Wi-Fi scan failed: $e');
+    }
   }
 
   Future<void> _save() async {
