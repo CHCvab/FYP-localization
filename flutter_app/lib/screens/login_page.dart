@@ -39,7 +39,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (res['success'] == true) {
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('user_id', res['user_id'] ?? id);
+        await prefs.setString('user_id', res['user_id']?.toString() ?? id);
         await prefs.setString('user_name', res['name'] ?? '');
         await prefs.setString('user_role', res['role'] ?? '');
         await prefs.setBool('is_logged_in', true);
