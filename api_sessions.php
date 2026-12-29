@@ -49,7 +49,7 @@ if ($method === 'GET' && $action === 'active') {
     if (session_status() === PHP_SESSION_NONE) {
         session_start();
     }
-    if (!isset($_SESSION['role']) || !in_array($_SESSION['role'], ['lecturer', 'admin', 'student'], true)) {
+    if (!isset($_SESSION['role']) || !in_array($_SESSION['role'], ['lecturer', 'admin'], true)) {
         jsonResp(['error' => 'Unauthorized.'], 403);
     }
     $subject_id = $_GET['subject_id'] ?? '';

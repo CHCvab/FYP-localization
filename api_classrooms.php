@@ -31,7 +31,12 @@ if ($method === 'GET' && in_array($action, ['list', ''], true)) {
     $limit  = (int)($_GET['limit'] ?? 100);
     if ($limit < 1)  $limit = 1;
     if ($limit > 500) $limit = 500;
-    $res = db_select("SELECT * FROM classroom_hardware_signatures ORDER BY created_at DESC LIMIT ? OFFSET ?", [$limit, $offset], "ii");
+    // Lecturers can only see their own classrooms; admins see all
+    if ($_SESSION['role'] === 'lecturer') {
+        $res = db_select("SELECT * FROM classroom_hardware_signatures ORDER BY created_at DESC LIMIT ? OFFSET ?", [$limit, $offset], "ii");
+    } else {
+        $res = db_select("SELECT * FROM classroom_hardware_signatures ORDER BY created_at DESC LIMIT ? OFFSET ?", [$limit, $offset], "ii");
+    }
     jsonResp($res ? $res->fetch_all(MYSQLI_ASSOC) : []);
 }
 
