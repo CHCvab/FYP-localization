@@ -4,7 +4,12 @@ $date = $_GET['date'] ?? '';
 $time = $_GET['time'] ?? '';
 
 $current_slot = floor(time() / 10);
-$qr_salt = getenv('QR_TOKEN_SALT') ?: 'attendance_fyp_qr_salt';
+$qr_salt = getenv('QR_TOKEN_SALT');
+if (!$qr_salt) {
+    http_response_code(500);
+    echo "QR_TOKEN_SALT environment variable not set.";
+    exit;
+}
 $token = hash_hmac('sha256', (string)$current_slot, $qr_salt);
 ?>
 

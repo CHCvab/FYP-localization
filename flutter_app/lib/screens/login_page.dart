@@ -51,9 +51,6 @@ class _LoginScreenState extends State<LoginScreen> {
           case 'student':
             Navigator.pushReplacementNamed(context, '/student/scan');
             break;
-          case 'lecturer':
-            Navigator.pushReplacementNamed(context, '/lecturer');
-            break;
           case 'admin':
           default:
             Navigator.pushReplacementNamed(context, '/admin/register');
@@ -179,15 +176,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                TextButton(
-                  onPressed: () {
-                    Navigator.pushReplacementNamed(context, '/login-role');
-                  },
-                  style: TextButton.styleFrom(
-                    foregroundColor: kPrimaryBlue,
-                  ),
-                  child: const Text('Role Picker'),
-                ),
               ],
             ),
           ),

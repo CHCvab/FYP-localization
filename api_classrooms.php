@@ -33,7 +33,14 @@ if ($method === 'GET' && in_array($action, ['list', ''], true)) {
     if ($limit > 500) $limit = 500;
     // Lecturers can only see their own classrooms; admins see all
     if ($_SESSION['role'] === 'lecturer') {
-        $res = db_select("SELECT * FROM classroom_hardware_signatures ORDER BY created_at DESC LIMIT ? OFFSET ?", [$limit, $offset], "ii");
+        $lecturerName = $_SESSION['name'] ?? '';
+        $res = db_select(
+            "SELECT c.* FROM classroom_hardware_signatures c
+             JOIN subjects s ON c.classroom_code = s.subject_id
+             WHERE s.lecturer = ?
+             ORDER BY c.created_at DESC LIMIT ? OFFSET ?",
+            [$lecturerName, $limit, $offset], "sii"
+        );
     } else {
         $res = db_select("SELECT * FROM classroom_hardware_signatures ORDER BY created_at DESC LIMIT ? OFFSET ?", [$limit, $offset], "ii");
     }
@@ -133,6 +140,19 @@ if ($method === 'PUT' && $action === 'update') {
     if (!$id || empty($sets)) {
         jsonResp(['error' => 'id and at least one field required'], 400);
     }
+    // Lecturers can only update classrooms they own (via subject lecturer).
+    if ($_SESSION['role'] === 'lecturer') {
+        $lecturerName = $_SESSION['name'] ?? '';
+        $own = db_select(
+            "SELECT 1 FROM classroom_hardware_signatures c
+             JOIN subjects s ON c.classroom_code = s.subject_id
+             WHERE c.id = ? AND s.lecturer = ? LIMIT 1",
+            [$id, $lecturerName], "is"
+        );
+        if (!$own || $own->num_rows === 0) {
+            jsonResp(['error' => 'Unauthorized: you do not own this classroom.'], 403);
+        }
+    }
     $vals[] = $id;
     $types .= 'i';
     $res = db_exec("UPDATE classroom_hardware_signatures SET " . implode(',', $sets) . " WHERE id = ?", $vals, $types);
@@ -144,6 +164,19 @@ if ($method === 'DELETE' && $action === 'delete') {
     $p = json_decode(file_get_contents('php://input'), true) ?: $_POST;
     csrf_check($p['csrf_token'] ?? $_POST['csrf_token'] ?? '') or jsonResp(['error' => 'Invalid CSRF token'], 403);
     $id = (int)($p['id'] ?? 0);
+    // Lecturers can only delete classrooms they own (via subject lecturer).
+    if ($_SESSION['role'] === 'lecturer') {
+        $lecturerName = $_SESSION['name'] ?? '';
+        $own = db_select(
+            "SELECT 1 FROM classroom_hardware_signatures c
+             JOIN subjects s ON c.classroom_code = s.subject_id
+             WHERE c.id = ? AND s.lecturer = ? LIMIT 1",
+            [$id, $lecturerName], "is"
+        );
+        if (!$own || $own->num_rows === 0) {
+            jsonResp(['error' => 'Unauthorized: you do not own this classroom.'], 403);
+        }
+    }
     $res = db_exec("DELETE FROM classroom_hardware_signatures WHERE id = ?", [$id], "i");
     jsonResp(['ok' => $res['ok']]);
 }

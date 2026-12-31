@@ -75,6 +75,15 @@ flutter build apk --release
 ### 6. Run the PHP application
 Place the project folder inside your XAMPP `htdocs` directory, start Apache and MySQL, then access the app via `http://localhost/<project-folder>/login.php` (or via an ngrok HTTPS tunnel for camera/geolocation access on mobile browsers, since these APIs require a secure context).
 
+#### Server IP for phone testing
+If your PC's Wi-Fi IP is fixed (manual IPv4 config), use it so the Flutter app and mobile browsers can reach the backend:
+
+- **PC server IP (example):** `http://192.168.0.216/attendance_fyp/`
+- **Flutter base URL:** set in `flutter_app/lib/services/api_service.dart` (`baseUrl` default: `http://192.168.0.216/attendance_fyp`)
+- **Login credentials:** User ID `1`, Password `password123`
+
+To set a manual IPv4 on your PC (Windows): Settings → Network & Internet → Wi-Fi/Ethernet → Hardware properties → IP assignment → Manual → IPv4: On. Use an address outside your router's DHCP range (e.g. `192.168.0.216`), subnet mask `255.255.255.0`, gateway `192.168.0.1`.
+
 ## Usage Flow
 
 1. Lecturer registers a classroom (GPS + Wi-Fi BSSID + BLE iBeacon hardware profile)
