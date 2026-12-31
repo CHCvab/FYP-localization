@@ -192,7 +192,7 @@ class _RegisterClassroomScreenState extends State<RegisterClassroomScreen> {
         setState(() => _msg = 'Wi-Fi get results failed: ${result.error}');
         return;
       }
-      final accessPoints = result.value;
+      final accessPoints = result.value?.toList();
       if (accessPoints == null || accessPoints.isEmpty) {
         setState(() => _msg = 'No Wi-Fi networks found.');
         return;
